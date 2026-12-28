@@ -77,6 +77,7 @@ fn validate(id: Uuid, v: &Value) -> Option<Versions> {
 }
 
 pub(crate) fn parse(id: Uuid, mut v: Value) -> Option<(PublicMap, FinishedMap)> {
+    office_server::counters::MAP_PARSES.add(1);
     let versions = validate(id, &v)?;
     v.get("indoorVoiceAreas")?.as_array()?;
     let geometry = FinishedMap::parse(&v)?;

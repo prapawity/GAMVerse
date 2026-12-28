@@ -11,17 +11,17 @@ import { conversationScenarios } from "./conversationScenarios.test.js";
 import { discoveryScenarios } from "./discoveryScenarios.js";
 import { deskMapScenarios } from "./deskMapScenarios.js";
 import { mediaScenarios } from "./mediaScenarios.js";
+import { signalCases } from "./signalScenarios.js";
+import { spotlightScenarios } from "./spotlightScenarios.js";
+import { persistedChatCase } from "./persistedChatScenarios.js";
+import { delayedChatCases } from "./delayedChatScenarios.js";
+import { chatCases } from "./chatScenarios.js";
 
 const fixture = await startOfficeServer();
 const server = fixture.listeningOnLoopback ? fixture : undefined;
 after(() => fixture.stop());
 const rust = await startRustOfficeServer();
 after(async () => { if (rust.skip === undefined) await rust.stop(); });
-
-const RUST_LATER_SCENARIOS = new Set([
-  "office chat and reaction reach another connected person",
-  "a bystander receives office chat but never another person's direct message",
-]);
 
 const SCENARIO_LIMIT_MS = 40_000;
 const WALK_INPUT_INTERVAL_MS = 100;
@@ -34,17 +34,49 @@ function scenario(name: string, run: (office: Office) => Promise<void>, requires
     });
   }
   test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
-    if (RUST_LATER_SCENARIOS.has(name)) return t.skip("later Rust slice");
     if (rust.skip !== undefined) return t.skip(rust.skip);
     await run(rust.office(t));
   });
 }
 
+test("rust: persisted chat interoperates with Node history, reads, threads and activity", { timeout: SCENARIO_LIMIT_MS }, async t => {
+  if (rust.skip !== undefined) return t.skip(rust.skip);
+  await persistedChatCase(rust.office(t));
+});
+
+test("rust: delayed chat writes respect sender and recipient lifecycle changes", { timeout: SCENARIO_LIMIT_MS }, async t => {
+  if (rust.skip !== undefined) return t.skip(rust.skip);
+  await delayedChatCases(rust.office(t));
+});
+
 seatVehicleScenarios(scenario);
 conversationScenarios(scenario);
 mediaScenarios(scenario);
+chatCases(scenario);
+signalCases(scenario);
+spotlightScenarios(scenario);
 discoveryScenarios(scenario);
 deskMapScenarios(scenario);
+
+scenario("booking notices follow only the named member through return and takeover", async office => {
+  const member = await office.join("booked");
+  const other = await office.join("bystander");
+  await office.notifyBookings("booked");
+  assert.deepEqual(await member.message("booking-notices"), {});
+  await member.dropAndReturn();
+  await office.notifyBookings("booked", true);
+  assert.deepEqual(await member.message("booking-notices"), {});
+  const replacement = await office.join("booked");
+  assert.equal((await member.closed()).code, 4011);
+  await office.notifyBookings("booked");
+  assert.deepEqual(await replacement.message("booking-notices"), {});
+  await office.removeMember("booked");
+  assert.equal((await replacement.closed()).code, 4012);
+  await office.notifyBookings("booked");
+  await office.notifyBookings("bystander");
+  assert.deepEqual(await other.message("booking-notices"), {});
+  assert.equal(other.receivedEvents().filter(name => name === "booking-notices").length, 1);
+});
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
   await assert.rejects(office.join("visitor"), { code: 403 });
@@ -280,6 +312,12 @@ scenario("a locked meeting bars travel until admission and still requires consen
   await cooldown;
   await changeAccess(host, occupied, "revoke", { targetSessionId: guest.id });
   await guest.message<ConversationSnapshot>("conversation-snapshot", m => m.revision > inside.revision && m.conversation === null);
+  host.send("chat", { scope: "nearby", text: "inside only" });
+  assert.equal((await host.message<{ text: string }>("chat-message")).text, "inside only");
+  // A revoked guest is still physically inside. The first message they
+  // receive must be the public one sent after the private delivery.
+  guest.send("chat", { scope: "office", text: "still here" });
+  assert.equal((await guest.message<{ text: string }>("chat-message")).text, "still here");
   const recording = { zoneId: "studio", requestId: "recording-request-0001" };
   host.send("meeting-recording-control", { ...recording, action: "request" });
   await guest.message("meeting-recording-consent-request");
@@ -401,7 +439,7 @@ function transportScenario(name: string, run: (office: Office) => Promise<void>,
     await run(server.office(t, line));
   });
   test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
-    if (line === "colyseus" || name === "different lines in one office see movement, conversation and chat") return t.skip("later Rust slice or Node compatibility transport");
+    if (line === "colyseus" || name === "different lines in one office see movement, conversation and chat") return t.skip("requires Colyseus transport");
     if (rust.skip !== undefined) return t.skip(rust.skip);
     await run(rust.office(t));
   });

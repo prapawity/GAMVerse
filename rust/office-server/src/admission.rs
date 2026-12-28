@@ -8,7 +8,7 @@ const JOIN_WINDOW_MS: u64 = 60_000;
 pub const ACCOUNT_JOINS: usize = 30;
 pub const ADDRESS_JOINS: usize = 1200;
 const MAX_KEYS: usize = 65_536;
-const MAX_MESSAGES_PER_SECOND: usize = 240;
+pub const MAX_MESSAGES_PER_SECOND: usize = 240;
 
 #[derive(Debug, PartialEq)]
 pub struct Refusal(pub u16, pub String);
@@ -74,6 +74,14 @@ impl Window {
         }
         self.count += 1;
         true
+    }
+    pub fn traffic(&self, now: u64, accepted: bool) -> crate::line::Traffic {
+        crate::line::Traffic {
+            count: self.count + usize::from(!accepted),
+            reset_ms: self.started_ms.saturating_add(1000),
+            last_ms: Some(now),
+            code: if accepted { crate::line::ABORT.0 } else { 4002 },
+        }
     }
     pub fn message(&mut self, now_ms: u64) -> bool {
         self.take(now_ms, 1000, MAX_MESSAGES_PER_SECOND)

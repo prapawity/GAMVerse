@@ -99,7 +99,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     execFileSync(process.execPath, ["--import", "tsx", "tools/routesCorpus.ts", resolve(dirname(target), "routes.txt")], { cwd: server, stdio: "inherit" });
     execFileSync(process.execPath, ["--import", "tsx", "tools/vehiclesCorpus.ts", resolve(dirname(target), "vehicles.txt")], { cwd: server, stdio: "inherit" });
     execFileSync(process.execPath, ["--import", "tsx", "tools/meetingsCorpus.ts", resolve(dirname(target), "../../../office-server/tests/meetings.json")], { cwd: server, stdio: "inherit" });
-    for (const reference of ["tools/mapCorpus.ts", "tools/proximityCorpus.ts", "tools/privateAccessCorpus.ts", "../../rust/office-server/tests/media-jwt.mjs"]) {
+    for (const reference of ["tools/chatCorpus.ts", "tools/operationsCorpus.ts", "../../rust/office-server/tests/spotlight.mjs", "../../rust/office-server/tests/signals.mjs", "tools/mapCorpus.ts", "tools/proximityCorpus.ts", "tools/privateAccessCorpus.ts", "../../rust/office-server/tests/media-jwt.mjs"]) {
       execFileSync(process.execPath, ["--import", "tsx", reference], { cwd: server, stdio: "inherit" });
     }
     const scenes = writeGroundCorpus().map(({ layout, ground, samples }) => {

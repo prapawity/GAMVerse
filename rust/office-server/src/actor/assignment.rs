@@ -97,7 +97,8 @@ mod tests {
             assert!(answer.try_recv().is_err());
             assert!(!room.world.room_may_enter(&id, "studio"));
             assert!(room.world.voice_grant(&id).is_none());
-            assert!(room.world.audiences().is_empty());
+            let (_, identity, epoch) = room.world.spotlight_token_context(&id, false, true).unwrap();
+            assert_eq!(room.world.audiences(), [(format!("office-{}-spotlight-{epoch}", room.office), vec![identity])].into());
             assert!(!room.world.begin_desk(&id, "studio", 12., 0., None, 2));
             let mut deletes = room.world.voice_jobs().into_iter().filter_map(|job| match job {
                 VoiceJob::Delete { zone, room } => Some((zone, room)),

@@ -130,7 +130,7 @@ fn state_rounding_field_masks_and_hidden_position_invariants() {
 }
 
 #[test]
-fn unknown_private_and_extra_fields_are_refused_and_later_events_are_validated() {
+fn unknown_private_and_extra_fields_are_refused_and_profile_events_are_validated() {
     for frame in [
         json!({"type":"ping","cookie":"secret"}),
         json!({"type":"event","event":"jump","payload":{}}),

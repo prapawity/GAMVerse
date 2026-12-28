@@ -1,6 +1,9 @@
 use axum::body::Bytes;
 use office_server::world::World;
+mod access;
 mod delivery;
+mod report;
+mod tick;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -16,6 +19,7 @@ use crate::{
 };
 
 pub struct Opening {
+    pub username: Option<String>,
     pub hash: String,
     pub frame: Value,
     pub line: Line,
@@ -28,6 +32,7 @@ pub struct Input {
 }
 
 pub struct Room {
+    pub last_tick: Option<std::time::Instant>,
     pub editor: Option<(String, String)>,
     pub office: Uuid,
     pub id: String,
@@ -103,7 +108,7 @@ impl Room {
                     "info",
                     "office.session.replaced",
                     json!({"roomId":self.id,"officeId":self.office.to_string(),
-                    "replacedSessionId":old,"replacementSessionId":id}),
+                    "username":account.username,"replacedSessionId":old,"replacementSessionId":id}),
                 );
             }
             let seat = Seat::new(&account, opening.hash, options, checked_ms);
@@ -112,87 +117,10 @@ impl Room {
             id
         };
         self.bind(&id, opening.line, returning, now_ms)?;
-        self.report(if returning { "office.client.reconnected" } else { "office.client.joined" }, &id, None);
+        if let Some(seat) = self.seats.get(&id) {
+            log("info", if returning { "office.client.reconnected" } else { "office.client.joined" }, self.session_fields(&id, &seat.user, None));
+        }
         Ok(id)
-    }
-
-    pub fn tick(&mut self, now_ms: u64) {
-        let mut expired = Vec::new();
-        let mut dropped = Vec::new();
-        for (id, seat) in &mut self.seats {
-            if now_ms.saturating_sub(seat.checked_ms) >= ACCESS_LIMIT_MS {
-                expired.push((id.clone(), line::UNCHECKED));
-                continue;
-            }
-            if seat.line.as_ref().is_some_and(Line::consented) {
-                expired.push((id.clone(), (4000, "")));
-                continue;
-            }
-            if seat.line.as_ref().is_some_and(Line::gone) {
-                seat.disconnect(now_ms);
-                self.world.drop_input(id);
-                dropped.push(id.clone());
-            }
-            if let Some(at) = seat.dropped_ms {
-                let elapsed = now_ms.saturating_sub(at);
-                if elapsed >= RETURN_WINDOW_MS {
-                    expired.push((id.clone(), line::ABORT));
-                } else if !seat.away && elapsed >= GRACE_MS {
-                    seat.away = true;
-                    self.world.away(id);
-                }
-            }
-        }
-        for id in dropped {
-            self.report("office.client.dropped", &id, None);
-        }
-        for (id, reason) in expired {
-            self.remove(&id, reason);
-        }
-        crate::actor::desks::release_invalid(self);
-        self.world.tick(now_ms);
-        self.world.refresh_voice(now_ms);
-        let mut snapshot = self.world.capture();
-        for (id, seat) in &mut self.seats {
-            if let Some(line) = &seat.line {
-                match seat.projection.frame(&mut snapshot, id) {
-                    Ok(Some(frame)) => line.bytes(frame.into()),
-                    Ok(None) => {}
-                    Err(_) => line.close((4002, "")),
-                }
-            }
-        }
-        self.broadcast();
-    }
-
-    pub fn recheck(&mut self, user: Option<&str>, accounts: &Accounts, asked_ms: u64) {
-        let mut removed = Vec::new();
-        for (id, seat) in &mut self.seats {
-            if user.is_some_and(|u| u != seat.user) || seat.checked_ms > asked_ms {
-                continue;
-            }
-            match accounts.get(&seat.hash).filter(|a| a.username == seat.user) {
-                None => removed.push((id.clone(), line::SIGNED_OUT)),
-                Some(account) => {
-                    if let Some(role) = &account.role {
-                        seat.checked_ms = asked_ms;
-                        if *role != seat.role {
-                            seat.role.clone_from(role);
-                            self.world.set_role(id, role);
-                            if let Some(line) = &seat.line {
-                                line.send(&json!({"type":"event","event":"office-role","payload":{"role":role}}));
-                            }
-                        }
-                    } else {
-                        removed.push((id.clone(), line::REVOKED));
-                    }
-                }
-            }
-        }
-        crate::actor::desks::release_invalid(self);
-        for (id, reason) in removed {
-            self.remove(&id, reason);
-        }
     }
 
     pub fn kick(&mut self, user: &str) -> usize {
@@ -207,9 +135,15 @@ impl Room {
         if let Some(line) = &seat.line {
             line.close(end);
         }
+        let departure = match end {
+            line::SIGNED_OUT | line::REVOKED | line::DELETED | line::UNCHECKED => "security",
+            line::REPLACED => "replace",
+            _ => "leave",
+        };
+        self.world.spotlight_depart(id, departure);
         self.world.remove(id);
         crate::actor::desks::release_invalid(self);
-        self.report("office.client.left", id, Some(end.0));
+        log("info", "office.client.left", self.session_fields(id, &seat.user, Some(end.0)));
         Some(seat.user)
     }
 
@@ -229,15 +163,6 @@ impl Room {
                 log("error", "office.activity.failed", json!({"officeId":self.office.to_string()}));
             }
         }
-    }
-
-    fn report(&self, name: &str, id: &str, code: Option<u16>) {
-        log(
-            "info",
-            name,
-            json!({"roomId":self.id,"officeId":self.office.to_string(),"sessionId":id,"code":code,
-            "clientCount":self.seats.values().filter(|s|s.line.is_some()).count()}),
-        );
     }
 
     fn record(&self, user: &str, kind: &'static str) {

@@ -8,6 +8,7 @@ mod http;
 mod line;
 mod map;
 mod media;
+mod metrics;
 mod room;
 mod sessions;
 mod socket;
@@ -25,7 +26,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use time::OffsetDateTime;
 use tokio::{
     net::TcpListener,
     signal,
@@ -44,7 +45,7 @@ fn now_ms() -> u64 {
 }
 
 fn recent_errors() -> u64 {
-    let minute = now_ms() / 60_000;
+    let minute = media::unix_ms() / 60_000;
     ERRORS
         .iter()
         .map(|bucket| bucket.load(Ordering::Relaxed))
@@ -53,18 +54,33 @@ fn recent_errors() -> u64 {
         .sum()
 }
 
-fn log(level: &str, name: &str, mut fields: Value) {
+#[track_caller]
+fn log_fields(level: &str, name: &str, mut fields: Value) -> Value {
     if level == "error" {
-        let minute = now_ms() / 60_000;
-        let bucket = &ERRORS[minute as usize % ERROR_WINDOW_MINUTES];
-        let _ = bucket
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |prev| Some(if prev >> 32 == minute { prev.saturating_add(1) } else { (minute << 32) + 1 }));
+        let message = fields.get("message").and_then(Value::as_str).unwrap_or(name);
+        // Source location gives a safe call site without including a database
+        // driver error, HTTP body, or URL that may contain credentials.
+        fields["error"] = json!({"name":"RealtimeError","message":message,"stack":std::panic::Location::caller().to_string()});
     }
-    fields["timestamp"] = json!(OffsetDateTime::now_utc().format(&Rfc3339).ok());
+    fields["timestamp"] = json!(metrics::iso(OffsetDateTime::now_utc()));
     fields["service"] = json!("realtime");
     fields["level"] = json!(level);
     fields["event"] = json!(name);
-    let _ = writeln!(std::io::stdout().lock(), "{fields}");
+    fields
+}
+
+#[track_caller]
+fn log(level: &str, name: &str, fields: Value) {
+    let fields = log_fields(level, name, fields);
+    if level == "error" {
+        let minute = media::unix_ms() / 60_000;
+        let bucket = &ERRORS[minute as usize % ERROR_WINDOW_MINUTES];
+        let _ = bucket
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |prev| Some(if prev >> 32 == minute { prev.saturating_add(1) } else { (minute << 32) + 1 }));
+        let _ = writeln!(std::io::stderr().lock(), "{fields}");
+    } else {
+        let _ = writeln!(std::io::stdout().lock(), "{fields}");
+    }
 }
 
 #[derive(Clone)]
@@ -90,9 +106,10 @@ async fn main() -> ExitCode {
 async fn run() -> Result<(), &'static str> {
     let config = Arc::new(Settings::load()?);
     let pool = database::pool(&config).map_err(|_| "Could not create PostgreSQL pool.")?;
-    database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or schema older than 53.")?;
+    database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or incomplete migration ledger.")?;
     let (shutdown, stop) = watch::channel(false);
     let (directory, rooms) = Directory::start(config.clone(), pool.clone(), stop.clone());
+    metrics::start(stop.clone());
     config.media.start(directory.clone(), stop.clone());
     config.media.begin_removal(pool.clone(), None);
     let sockets = Arc::new(Semaphore::new(MAX_SOCKETS as usize));
@@ -139,3 +156,20 @@ async fn run() -> Result<(), &'static str> {
 
 #[cfg(test)]
 mod room_tests;
+
+#[test]
+fn structured_log_fields_have_a_utc_timestamp_and_a_safe_error_location() {
+    let event = log_fields("info", "office.client.left", json!({"officeId":"office","clientCount":1}));
+    assert_eq!(event["service"], "realtime");
+    assert_eq!(event["event"], "office.client.left");
+    assert_eq!(event["level"], "info");
+    assert_eq!(event["clientCount"], 1);
+    let stamp = event["timestamp"].as_str().unwrap();
+    assert_eq!(stamp.len(), 24);
+    assert!(stamp.ends_with('Z'));
+    assert!(event.get("error").is_none());
+    let error = log_fields("error", "office.map.refresh.failed", json!({"officeId":"office"}));
+    assert_eq!(error["error"]["message"], "office.map.refresh.failed");
+    assert_eq!(error["error"]["name"], "RealtimeError");
+    assert!(error["error"]["stack"].as_str().unwrap().contains("main.rs:"));
+}

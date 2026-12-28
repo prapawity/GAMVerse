@@ -12,7 +12,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-const MAP_PLAN_TIMEOUT_MS: u64 = 2_000;
 const PERSON_SPACING_M: f64 = 0.9;
 
 struct Occupant {
@@ -100,7 +99,10 @@ impl World {
             || self.people.len() != plan.snapshot.people.len()
             || self.access.fenced != plan.snapshot.fenced
             || self.access.zones.values().filter(|z| z.locked).count() != plan.snapshot.locks.len()
-            || plan.snapshot.locks.iter().any(|z| self.access.zones.get(&z.id).is_none_or(|current| !current.locked || current.revision != z.revision))
+            || plan.snapshot.locks.iter().any(|z| {
+                self.access.zones.get(&z.id).is_none_or(|current| !current.locked || current.revision != z.revision)
+                    || z.admissions.iter().any(|admission| admission.expires_at_ms.is_some_and(|at| at > plan.snapshot.now_ms && at <= self.access.now_ms))
+            })
         {
             return false;
         }
@@ -165,6 +167,20 @@ impl World {
 }
 
 impl PreparedMap {
+    pub const PLAN_TIMEOUT: Duration = Duration::from_secs(2);
+    pub fn ready_to_apply(&mut self, world: &World) -> bool {
+        self.catch_up_vehicles(world);
+        world.map_plan_current(self)
+    }
+
+    pub fn complete(&self) -> bool {
+        self.plan.as_ref().is_some_and(|p| p.complete)
+    }
+
+    pub fn relocated(&self) -> usize {
+        self.plan.as_ref().map_or(0, |p| p.moves.len())
+    }
+
     // If nobody needed relocation, the only remaining question is whether
     // everyone still fits. Bring the worker's private collision grid up to
     // date before map_plan_current checks all current positions. A computed
@@ -226,7 +242,18 @@ impl PreparedMap {
     }
 
     pub fn plan(mut self, snapshot: MapOccupants) -> Self {
-        let until = Instant::now() + Duration::from_millis(MAP_PLAN_TIMEOUT_MS);
+        // A rider may have left or changed vehicles since the previous attempt.
+        // Reset only poses previously overlaid on the immutable exported map.
+        if let Some(old) = self.plan.take() {
+            for previous in old.snapshot.people.values() {
+                if let Some(index) = previous.mount.prop.as_ref().and_then(|id| self.vehicle_ids.get(id))
+                    && let Some(v) = self.map.vehicles.get(*index)
+                {
+                    self.vehicles.plan_pose(&self.map, *index, v.position, v.rotation);
+                }
+            }
+        }
+        let until = Instant::now() + Self::PLAN_TIMEOUT;
         let cancelled = || Instant::now() >= until;
         for p in snapshot.people.values() {
             if let (Some(prop), Some((at, yaw))) = (p.mount.prop.as_deref(), p.live_pose)

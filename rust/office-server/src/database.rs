@@ -10,7 +10,7 @@ use tokio::time::timeout;
 use tokio_postgres::{NoTls, Row};
 use uuid::Uuid;
 
-const SCHEMA_VERSION: i32 = 53;
+const SCHEMA_VERSION: i32 = 54;
 const DAY_MS: i64 = 86_400_000;
 pub type StoreResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub type Accounts = HashMap<String, Account>;
@@ -50,7 +50,7 @@ pub async fn ready(pool: Option<&Pool>) -> StoreResult<()> {
         let db = pool.get().await?;
         let row = db.query_one("SELECT count(*)::int FROM app_schema_migrations WHERE version BETWEEN 1 AND $1", &[&SCHEMA_VERSION]).await?;
         if row.try_get::<_, i32>(0)? != SCHEMA_VERSION {
-            return Err("Schema is behind version 53.".into());
+            return Err(format!("Schema is behind version {SCHEMA_VERSION}.").into());
         }
         Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
     })
@@ -169,6 +169,14 @@ pub async fn activity(pool: &Pool, office: Uuid, username: &str, kind: &str, loc
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn readiness_covers_the_migrations_registered_by_node() {
+        let registered: Vec<i32> = include_str!("../../../packages/server/src/infra/db.ts")
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("{ version: ")?.split_once(',')?.0.parse().ok())
+            .collect();
+        assert_eq!(registered, (1..=SCHEMA_VERSION).collect::<Vec<_>>());
+    }
     #[test]
     fn role_precedence_and_archived_office() {
         assert_eq!(role("a", true, None, None), None);

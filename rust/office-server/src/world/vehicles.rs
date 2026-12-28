@@ -65,6 +65,7 @@ impl Vehicles {
         }
     }
     pub fn new(map: &FinishedMap) -> Self {
+        crate::counters::VEHICLE_REBUILDS.add(1);
         let poses = map.vehicles.iter().map(|v| LivePose { at: v.position, rotation: v.rotation }).collect();
         let mut next = 0;
         let blocker_indices = map
@@ -141,6 +142,7 @@ impl Vehicles {
         if !self.grid_dirty {
             return;
         }
+        crate::counters::VEHICLE_UPDATES.add(1);
         self.grid_dirty = false;
         self.grid = self.blockers(map, None);
         self.revision = self.revision.wrapping_add(1);
@@ -246,6 +248,7 @@ impl World {
         p.rotation = pose.rotation;
         p.sitting = None;
         p.riding_horse = false;
+        p.signals.stand_for_movement();
         self.vehicles.activity.push((p.profile.username.clone(), "vehicle.enter", v.vehicle_id.clone()));
         self.tell(id, Notice::Entered(v.vehicle_id.clone()));
     }

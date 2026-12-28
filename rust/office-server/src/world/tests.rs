@@ -156,13 +156,11 @@ fn jump_is_broadcast_and_rate_limited_without_moving_position() {
     assert_eq!(w.position("a"), Some((-10.0, 0.0)));
 }
 #[test]
-fn later_events_have_no_effect_and_no_untrusted_coordinate_teleports_exist() {
+fn signal_payloads_cannot_set_the_senders_position() {
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
-    for (name, status) in events::CLIENT_EVENTS {
-        if *status == "later" {
-            assert!(w.event("a", name, &json!({"x":200,"z":200,"requestId":"r"}), 0).is_empty());
-        }
+    for name in ["reaction", "hand-raise", "gesture", "thing", "weapon-equip", "blaster-shot", "wave", "pet"] {
+        w.event("a", name, &json!({"x":200,"z":200,"requestId":"r"}), 0);
     }
     assert_eq!(w.position("a"), Some((-10.0, 0.0)));
     assert!(w.take_broadcasts().is_empty());
@@ -248,7 +246,7 @@ fn zones_use_reference_membership_and_send_only_the_owners_zone() {
 }
 
 #[test]
-fn every_typescript_client_event_has_a_declared_slice_status() {
+fn every_typescript_client_event_is_implemented() {
     let source = include_str!("../../../../packages/shared/src/officeProtocol/events.ts");
     let body = source.split("export const CLIENT_EVENT_VALIDATORS").nth(1).and_then(|s| s.split("};").next()).unwrap_or("");
     let names: std::collections::BTreeSet<_> = body
@@ -261,6 +259,7 @@ fn every_typescript_client_event_has_a_declared_slice_status() {
         .collect();
     let declared: std::collections::BTreeSet<_> = events::CLIENT_EVENTS.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, declared);
+    assert!(events::CLIENT_EVENTS.iter().all(|(_, status)| *status == "done"));
     assert_eq!(declared.len(), events::CLIENT_EVENTS.len());
 }
 

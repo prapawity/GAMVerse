@@ -25,27 +25,42 @@ impl Jobs {
         self.active.join_next().await.and_then(Result::ok)
     }
     pub fn apply(&mut self, room: &mut Room, result: ResultJob) {
-        if let Some((VoiceJob::Delete { zone, room: name }, ok)) = result {
-            room.world.voice_deleted(&zone, &name, ok, now_ms());
-            room.broadcast();
+        match result {
+            Some((VoiceJob::Delete { zone, room: name }, ok)) => {
+                room.world.voice_deleted(&zone, &name, ok, now_ms());
+                room.broadcast();
+            }
+            Some((VoiceJob::SpotlightRemove { reply: Some((id, expected)), .. }, false)) => {
+                if let Some(line) = room.seats.get(&id).and_then(|s| s.line.as_ref()).filter(|l| l.id == expected && !l.gone() && !l.consented()) {
+                    line.send(&json!({"type":"event","event":"spotlight-error","payload":{"error":"Spotlight command failed."}}));
+                }
+            }
+            _ => {}
         }
     }
-    fn launch(&mut self, job: VoiceJob) {
+    fn launch(&mut self, job: VoiceJob, closing: bool) {
         let service = self.service.clone();
         self.active.spawn(async move {
             let ok = match &job {
                 VoiceJob::Remove { room, identities } => service.remove(room, identities).await,
+                VoiceJob::SpotlightRemove { room, identities, .. } => service.revoke_spotlight(room, identities).await,
                 VoiceJob::Delete { room, .. } => service.delete_room(room).await,
             };
             if !ok {
-                log("error", "media.removal.failed", json!({}));
+                if let VoiceJob::SpotlightRemove { room, .. } = &job {
+                    let office = room.strip_prefix("office-").and_then(|s| s.split_once("-spotlight-")).map(|(office, _)| office);
+                    let event = if closing { "spotlight.close.failed" } else { "spotlight.revoke.failed" };
+                    log("error", event, json!({"officeId":office}));
+                } else {
+                    log("error", "media.removal.failed", json!({}));
+                }
             }
             (job, ok)
         });
     }
     pub fn pump(&mut self, room: &mut Room) {
         for job in room.world.voice_jobs() {
-            if !self.service.configured() && matches!(&job, VoiceJob::Remove { .. }) {
+            if !self.service.configured() && matches!(&job, VoiceJob::Remove { .. } | VoiceJob::SpotlightRemove { .. }) {
                 continue;
             }
             if self.waiting.len() >= MAX_QUEUED {
@@ -70,7 +85,7 @@ impl Jobs {
                     continue;
                 }
             }
-            self.launch(job);
+            self.launch(job, false);
         }
     }
     pub fn close(&mut self, room: &mut Room) {
@@ -92,7 +107,7 @@ impl Jobs {
             if self.active.len() >= MAX_ACTIVE {
                 let _ = self.next().await;
             }
-            self.launch(job);
+            self.launch(job, true);
         }
         while self.active.join_next().await.is_some() {}
     }
@@ -101,6 +116,22 @@ impl Jobs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_spotlight_stop_answers_its_original_line_and_never_a_replacement() {
+        use office_server::protocol::decode_server;
+        let (mut room, _records) = crate::room_tests::room();
+        let (id, mut rx, _, line) = crate::room_tests::join(&mut room, "alice");
+        let mut jobs = Jobs::new(crate::config::Settings::read(|_| None).unwrap().media);
+        let failed =
+            || Some((VoiceJob::SpotlightRemove { room: "old-spotlight".into(), identities: vec!["alice".into()], reply: Some((id.clone(), line)) }, false));
+        jobs.apply(&mut room, failed());
+        let errors =
+            std::iter::from_fn(|| rx.packets.try_recv().ok()).filter_map(|p| decode_server(&p.bytes)).filter(|f| f["event"] == "spotlight-error").count();
+        assert_eq!(errors, 1);
+        let (_, mut replacement, _, _) = crate::room_tests::join(&mut room, "alice");
+        jobs.apply(&mut room, failed());
+        assert!(!std::iter::from_fn(|| replacement.packets.try_recv().ok()).filter_map(|p| decode_server(&p.bytes)).any(|f| f["event"] == "spotlight-error"));
+    }
     #[tokio::test]
     async fn retirement_closes_every_line_even_while_livekit_stalls() {
         let (mut room, mut records) = crate::room_tests::room();

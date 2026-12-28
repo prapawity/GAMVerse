@@ -56,6 +56,11 @@ pub(super) struct Journey {
 }
 
 impl World {
+    pub(super) fn cancel_restroom(&mut self, id: &str) {
+        if self.people.get(id).is_some_and(|p| matches!(&p.travel, Some(Travel::Journey(j)) if matches!(j.aim, Aim::Restroom))) {
+            self.stop_travel(id, true);
+        }
+    }
     pub(super) fn begin_room_journey(&mut self, id: &str, zone: &str, request_id: Option<String>, now: u64) {
         self.begin_journey(id, Aim::Room(zone.to_owned()), request_id, now);
     }
@@ -266,6 +271,7 @@ impl Journey {
             return;
         }
         let Some(player) = world.people.get_mut(id) else { return };
+        player.signals.stand_for_movement();
         player.input = None;
         player.sitting = None;
         player.riding_horse =

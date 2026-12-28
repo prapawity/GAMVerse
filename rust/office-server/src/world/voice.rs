@@ -20,6 +20,7 @@ pub struct VoiceGrant {
 #[derive(Debug, PartialEq)]
 pub enum VoiceJob {
     Remove { room: String, identities: Vec<String> },
+    SpotlightRemove { room: String, identities: Vec<String>, reply: Option<(String, uuid::Uuid)> },
     Delete { zone: String, room: String },
 }
 pub(super) struct Epoch {
@@ -37,7 +38,7 @@ impl Epoch {
 pub(super) struct Epochs {
     pub listening: BTreeMap<String, String>,
     entries: BTreeMap<String, Epoch>,
-    jobs: Vec<VoiceJob>,
+    pub jobs: Vec<VoiceJob>,
 }
 fn name(office: &str) -> String {
     format!("office-{office}-zone-{}", new_key())
@@ -75,13 +76,14 @@ impl World {
             .filter(|g| g.media_target.available != Some(false))
             .map(|g| (g.room.clone(), g.members.iter().map(|m| m.media_identity.clone()).collect()))
             .collect();
-        if !self.talk.epochs.listening.is_empty() {
-            result.insert(self.spotlight_room(), self.talk.epochs.listening.values().cloned().collect());
+        let spotlight: Vec<_> = self.talk.listeners.iter().filter(|(id, _)| self.people.contains_key(*id)).map(|(_, l)| l.identity.clone()).collect();
+        if !spotlight.is_empty() {
+            result.insert(self.spotlight_room(), spotlight);
         }
         result
     }
-    fn spotlight_room(&self) -> String {
-        format!("office-{}-spotlight-{}", self.talk.office, self.talk.spotlight)
+    pub(super) fn spotlight_room(&self) -> String {
+        format!("office-{}-spotlight-{}", self.talk.office, self.spotlight.image.epoch)
     }
     pub(super) fn end_spotlight_listener(&mut self, id: &str) {
         if let Some(identity) = self.talk.epochs.listening.remove(id) {
@@ -152,11 +154,13 @@ impl World {
         std::mem::take(&mut self.talk.epochs.jobs)
     }
     pub fn close_voice(&mut self) -> Vec<VoiceJob> {
+        self.close_spotlight();
+        let spotlight_room = self.spotlight_room();
         let mut jobs = self.voice_jobs();
         jobs.extend(
             self.talk.epochs.entries.iter().map(|(zone, e)| VoiceJob::Delete { zone: zone.clone(), room: e.previous.as_ref().unwrap_or(&e.room).clone() }),
         );
-        jobs.extend(self.audiences().into_iter().map(|(room, identities)| VoiceJob::Remove { room, identities }));
+        jobs.extend(self.audiences().into_iter().filter(|(room, _)| room != &spotlight_room).map(|(room, identities)| VoiceJob::Remove { room, identities }));
         jobs
     }
 }

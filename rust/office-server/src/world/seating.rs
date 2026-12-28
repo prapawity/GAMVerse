@@ -50,7 +50,9 @@ impl SeatIndex {
 
     fn nearest(&self, map: &FinishedMap, at: Position, taken: &HashSet<Arc<str>>) -> Option<usize> {
         let room = |at: Position| map.recovery_zones.iter().find(|z| (at.x - z.x).abs() <= z.width / 2. && (at.z - z.z).abs() <= z.depth / 2.).map(|z| &z.id);
-        let candidates = self.nearby.get(&(bucket(at.x), bucket(at.z))).into_iter().flatten().chain(&self.large);
+        let nearby = self.nearby.get(&(bucket(at.x), bucket(at.z))).map_or(&[][..], Vec::as_slice);
+        crate::counters::SEAT_CANDIDATES.add(nearby.len() + self.large.len());
+        let candidates = nearby.iter().chain(&self.large);
         let mut best = None;
         for &i in candidates {
             let Some(seat) = map.seats.get(i) else { continue };

@@ -204,3 +204,19 @@ fn jumping_is_suppressed_while_seated_driving_or_on_a_journey_horse() {
         assert_eq!(w.take_broadcasts(), [json!({"type":"event","event":"player-jump","payload":{"sessionId":id}})]);
     }
 }
+
+#[test]
+fn accepted_vehicle_entry_ends_dance_and_looping_gesture() {
+    for signal in ["dance", "gesture"] {
+        let mut w = office();
+        join(&mut w, "d", -2., -10.);
+        w.event("d", signal, &if signal == "dance" { json!({"toggle":true}) } else { json!({"id":"read"}) }, 0);
+        w.event("d", "thing", &json!({"id":"coffee"}), 0);
+        assert!(w.people["d"].signals.dancing || w.people["d"].signals.gesture == "read");
+        mount(&mut w, "d");
+        assert!(!w.people["d"].signals.dancing);
+        assert!(w.people["d"].signals.gesture.is_empty());
+        assert_eq!(w.people["d"].signals.gesture_started_ms, 0.);
+        assert_eq!(w.people["d"].signals.thing, "coffee");
+    }
+}

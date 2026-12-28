@@ -1,6 +1,9 @@
 use super::*;
 use crate::database::StoreResult;
 use tokio::time::timeout;
+const SPOTLIGHT_REVOKE_DEADLINE_MS: u64 = 2_000;
+const SPOTLIGHT_REVOKE_ATTEMPTS_COUNT: usize = 2;
+const TOKEN_TIMESTAMP_DIVISOR_MS: u64 = 1_000;
 impl Media {
     pub(super) async fn rpc(&self, method: &str, body: Value, grant: Value) -> StoreResult<Value> {
         timeout(REQUEST_TIMEOUT, async {
@@ -49,6 +52,38 @@ impl Media {
             ok &= matches!(done, Ok(true));
         }
         ok
+    }
+    pub async fn revoke_spotlight(self: &Arc<Self>, room: &str, identities: &[String]) -> bool {
+        for attempt in 0..SPOTLIGHT_REVOKE_ATTEMPTS_COUNT {
+            let revoke = async {
+                let mut ok = true;
+                let mut removing = tokio::task::JoinSet::new();
+                for identity in identities {
+                    if removing.len() >= MAX_REQUESTS {
+                        ok &= matches!(removing.join_next().await, Some(Ok(true)));
+                    }
+                    let service = self.clone();
+                    let body = json!({"room":room,"identity":identity,"revokeTokenTs":(unix_ms()/TOKEN_TIMESTAMP_DIVISOR_MS).to_string()});
+                    let grant = json!({"roomAdmin":true,"room":room});
+                    removing.spawn(async move { service.rpc("RemoveParticipant", body, grant).await.is_ok() });
+                }
+                while let Some(done) = removing.join_next().await {
+                    ok &= matches!(done, Ok(true));
+                }
+                ok
+            };
+            if matches!(timeout(Duration::from_millis(SPOTLIGHT_REVOKE_DEADLINE_MS), revoke).await, Ok(true)) {
+                return true;
+            }
+            if attempt == 0 {
+                crate::log(
+                    "error",
+                    "spotlight.revoke.retry",
+                    json!({"officeId":room.strip_prefix("office-").and_then(|s|s.split_once("-spotlight-")).map(|(office,_)|office)}),
+                );
+            }
+        }
+        false
     }
     pub async fn end_access(self: &Arc<Self>, room: &str, identities: &[String]) -> bool {
         // The reliable server data signal updates the audience of every publisher.
@@ -175,6 +210,51 @@ mod tests {
         *media.mock.lock().unwrap() =
             Some(MockTransport { replies: replies.iter().map(|(code, body)| (*code, body.as_bytes().to_vec())).collect(), ..Default::default() });
         Arc::new(media)
+    }
+    #[tokio::test]
+    async fn spotlight_revoke_retries_with_the_token_timestamp_and_a_total_deadline() {
+        let media = fixture(&[(503, "{}"), (200, "{}")]);
+        assert!(media.revoke_spotlight("old-spotlight", &["alice".into()]).await);
+        {
+            let state = media.mock.lock().unwrap();
+            let requests = &state.as_ref().unwrap().requests;
+            assert_eq!(requests.len(), 2);
+            assert!(requests.iter().all(|r| r.0 == "RemoveParticipant" && r.1["revokeTokenTs"].as_str().is_some()));
+        }
+        media.mock.lock().unwrap().as_mut().unwrap().delay = Duration::from_secs(3);
+        let start = std::time::Instant::now();
+        assert!(!media.revoke_spotlight("retired", &["bob".into()]).await);
+        assert!(start.elapsed() < Duration::from_millis(4_500));
+    }
+    #[tokio::test]
+    async fn spotlight_revoke_attempts_all_140_delayed_identities_with_shared_permits() {
+        const LISTENERS_COUNT: usize = 140;
+        const REPLY_DELAY_MS: u64 = 100;
+        const HELD_PERMITS_COUNT: usize = 4;
+        let replies = vec![(200, "{}"); LISTENERS_COUNT];
+        let media = fixture(&replies);
+        media.mock.lock().unwrap().as_mut().unwrap().delay = Duration::from_millis(REPLY_DELAY_MS);
+        let held = media.permits.acquire_many(HELD_PERMITS_COUNT as u32).await.unwrap();
+        let identities: Vec<_> = (0..LISTENERS_COUNT).map(|i| format!("listener-{i}")).collect();
+        let service = media.clone();
+        let expected = identities.clone();
+        let started = std::time::Instant::now();
+        let task = tokio::spawn(async move { service.revoke_spotlight("office-fixture-spotlight-retired", &identities).await });
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        let initial_calls = media.mock.lock().unwrap().as_ref().unwrap().requests.len();
+        assert!(initial_calls <= MAX_REQUESTS);
+        assert_eq!(media.permits.available_permits(), 0);
+        drop(held);
+        let ok = task.await.unwrap();
+        let state = media.mock.lock().unwrap();
+        let requests = &state.as_ref().unwrap().requests;
+        let actual: std::collections::BTreeSet<_> = requests.iter().map(|(_, body, _)| body["identity"].as_str().unwrap()).collect();
+        assert_eq!(actual, expected.iter().map(String::as_str).collect());
+        assert!(ok);
+        assert_eq!(initial_calls, MAX_REQUESTS - HELD_PERMITS_COUNT);
+        assert_eq!(requests.len(), LISTENERS_COUNT);
+        assert_eq!(media.permits.available_permits(), MAX_REQUESTS);
+        assert!(started.elapsed() < Duration::from_millis(SPOTLIGHT_REVOKE_DEADLINE_MS));
     }
     #[tokio::test]
     async fn unavailable_deletion_retries_twice_and_not_found_is_idempotent() {

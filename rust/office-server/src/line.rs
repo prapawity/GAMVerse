@@ -25,7 +25,15 @@ pub struct Packet {
     pub bytes: Bytes,
     _permit: OwnedSemaphorePermit,
 }
+#[derive(Clone, Copy)]
+pub struct Traffic {
+    pub count: usize,
+    pub reset_ms: u64,
+    pub last_ms: Option<u64>,
+    pub code: u16,
+}
 pub struct Receiver {
+    pub traffic: watch::Sender<Traffic>,
     pub packets: mpsc::Receiver<Packet>,
     pub close: watch::Receiver<Option<End>>,
     consented: Arc<AtomicBool>,
@@ -38,6 +46,7 @@ impl Receiver {
 }
 
 pub struct Line {
+    pub traffic: watch::Receiver<Traffic>,
     pub id: Uuid,
     queue: mpsc::Sender<Packet>,
     budget: Arc<Semaphore>,
@@ -46,12 +55,13 @@ pub struct Line {
 }
 impl Line {
     pub fn pair() -> (Self, Receiver) {
+        let (events, traffic) = watch::channel(Traffic { count: 0, reset_ms: crate::now_ms() + 1000, last_ms: None, code: ABORT.0 });
         let (queue, packets) = mpsc::channel(MAX_QUEUED_FRAMES);
         let (close, signal) = watch::channel(None);
         let consented = Arc::new(AtomicBool::new(false));
         (
-            Self { id: Uuid::new_v4(), queue, budget: Arc::new(Semaphore::new(MAX_QUEUED_BYTES)), close, consented: consented.clone() },
-            Receiver { packets, close: signal, consented },
+            Self { traffic, id: Uuid::new_v4(), queue, budget: Arc::new(Semaphore::new(MAX_QUEUED_BYTES)), close, consented: consented.clone() },
+            Receiver { traffic: events, packets, close: signal, consented },
         )
     }
     pub fn consented(&self) -> bool {

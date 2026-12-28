@@ -174,11 +174,13 @@ async fn endpoint(State(app): State<App>, Path(operation): Path<String>, headers
     }
     Json(token).into_response()
 }
-async fn spotlight_context(app: &App, hash: &str, office: Uuid) -> Result<Option<(String, String, String)>, Response> {
+async fn spotlight_context(app: &App, hash: &str, office: Uuid, publish: bool, track: bool) -> Result<Option<(String, String, String)>, Response> {
     let Some(rooms) = app.directory.offices(Some(office)).await else { return Err(error(503, "Spotlight service unavailable.")) };
     for room in rooms {
         let (tx, rx) = oneshot::channel();
-        room.controls.try_send(Command::SpotlightGrant { hash: hash.into(), reply: tx }).map_err(|_| error(503, "Spotlight service unavailable."))?;
+        room.controls
+            .try_send(Command::SpotlightGrant { hash: hash.into(), publish, track, reply: tx })
+            .map_err(|_| error(503, "Spotlight service unavailable."))?;
         let result = timeout(QUERY_TIMEOUT, rx).await.ok().and_then(Result::ok).ok_or_else(|| error(503, "Spotlight service unavailable."))?;
         if result.is_some() {
             return Ok(result);
@@ -204,10 +206,8 @@ async fn spotlight(app: &App, hash: &str, office: Uuid, username: &str, v: &Valu
         Ok(false) => return error(403, "Office access denied."),
         Err(e) => return e,
     }
-    if v["publish"] == true {
-        return error(403, "Spotlight publish access denied.");
-    }
-    let before = match spotlight_context(app, hash, office).await {
+    let publish = v["publish"] == true;
+    let before = match spotlight_context(app, hash, office, publish, true).await {
         Ok(Some(g)) if g.0 == username => g,
         Ok(_) => return error(403, "Spotlight publish access denied."),
         Err(e) => return e,
@@ -224,7 +224,7 @@ async fn spotlight(app: &App, hash: &str, office: Uuid, username: &str, v: &Valu
         available: true,
         members: vec![],
     };
-    let mut token = match app.config.media.token(&grant, false) {
+    let mut token = match app.config.media.token(&grant, publish) {
         Ok(token) => token,
         Err(_) => return error(503, "Spotlight service unavailable."),
     };
@@ -238,13 +238,13 @@ async fn spotlight(app: &App, hash: &str, office: Uuid, username: &str, v: &Valu
         Ok(false) => return error(403, "Spotlight access denied."),
         Err(e) => return e,
     }
-    match spotlight_context(app, hash, office).await {
+    match spotlight_context(app, hash, office, publish, false).await {
         Ok(Some(g)) if g == before => {}
         Ok(_) => return error(403, "Spotlight access denied."),
         Err(e) => return e,
     }
     token["epoch"] = json!(before.2);
-    token["publish"] = json!(false);
+    token["publish"] = json!(publish);
     Json(token).into_response()
 }
 fn moderation_request(v: &Value) -> bool {

@@ -75,7 +75,7 @@ impl World {
         let active = listener.zone.as_ref().and_then(|z| self.map.zone_metadata.get(z)).is_some_and(|m| m.0 == "meeting");
         let locks: Vec<_> = self.map.zones.iter().filter(|z| self.locked(&z.id)).map(|z| &z.id).collect();
         vec![
-            event("spotlight-state", json!({"epoch":self.talk.spotlight,"usernames":[]})),
+            self.spotlight_state(),
             TalkNotice::Peers(peers).frame(),
             TalkNotice::Group(listener.group.clone()).frame(),
             event("meeting-zone", json!({"meetingId":"lobby","active":active})),

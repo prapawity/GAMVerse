@@ -20,6 +20,7 @@ pub(crate) fn room_from_map(value: Value) -> (Room, mpsc::Receiver<Activity>) {
     let (activity, records) = mpsc::channel(8);
     (
         Room {
+            last_tick: None,
             office,
             id: "room".into(),
             editor: None,
@@ -43,7 +44,7 @@ pub(crate) fn account(user: &str, role: Option<&str>) -> Account {
 }
 pub(crate) fn opening(frame: Value, hash: &str) -> (Opening, Receiver) {
     let (line, rx) = Line::pair();
-    (Opening { frame, hash: hash.into(), line }, rx)
+    (Opening { username: Some(hash.into()), frame, hash: hash.into(), line }, rx)
 }
 fn read(rx: &mut Receiver) -> Value {
     let packet = rx.packets.try_recv().unwrap();

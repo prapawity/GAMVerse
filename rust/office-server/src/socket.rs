@@ -69,6 +69,9 @@ fn received(message: Option<Result<Message, axum::Error>>) -> Result<Message, En
 }
 
 async fn write(socket: &mut WebSocket, message: Message) -> bool {
+    if let Message::Binary(bytes) = &message {
+        crate::metrics::frame(bytes);
+    }
     matches!(timeout(WRITE_TIMEOUT, socket.send(message)).await, Ok(Ok(())))
 }
 
@@ -92,16 +95,18 @@ async fn open(app: &App, headers: &HeaderMap, frame: Value, line: Line) -> Resul
         app.directory.check_address(address).await?;
     }
     let hash = admission::authenticate(headers, &app.config)?;
+    let mut username = None;
     let room = if returning {
         app.directory.by_room(frame["roomId"].as_str().ok_or_else(Refusal::expired)?).await?
     } else {
         let id = frame["options"]["officeId"].as_str().and_then(office_id).ok_or_else(|| Refusal::access("Choose an office before joining."))?;
         let account = database::admission(app.pool.as_ref(), id, &hash).await?;
+        username = Some(account.username.clone());
         app.directory.join(id, account.username).await?
     };
     let failure = || if returning { Refusal::expired() } else { Refusal::unavailable() };
     let (reply, rx) = oneshot::channel();
-    room.controls.try_send(Command::Enter(Opening { hash, frame, line }, reply)).map_err(|_| failure())?;
+    room.controls.try_send(Command::Enter(Opening { username, hash, frame, line }, reply)).map_err(|_| failure())?;
     Ok((room, rx.await.map_err(|_| failure())??))
 }
 
@@ -173,6 +178,7 @@ async fn serve(app: &App, headers: &HeaderMap, socket: &mut WebSocket) -> End {
                     Ok(Message::Ping(_)) => continue,
                     Ok(Message::Binary(bytes)) => bytes,
                     Ok(Message::Close(frame)) => {
+                        if let Some(f)=&frame {receiver.traffic.send_modify(|s|s.code=f.code);}
                         if frame.is_some_and(|f| f.code == 4000) {
                             receiver.consent();
                         }
@@ -183,7 +189,10 @@ async fn serve(app: &App, headers: &HeaderMap, socket: &mut WebSocket) -> End {
                 };
                 pings = 0;
                 let Some(frame) = decode_client(&data) else { return MALFORMED };
-                if !rate.message(now_ms()) {
+                let now=now_ms();
+                let accepted=rate.message(now);
+                receiver.traffic.send_replace(rate.traffic(now,accepted));
+                if !accepted {
                     return ERROR;
                 }
                 match frame["type"].as_str() {

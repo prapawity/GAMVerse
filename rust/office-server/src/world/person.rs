@@ -93,6 +93,7 @@ pub(super) struct Image {
     pub media: [bool; 3],
     pub presence: &'static str,
     pub profile: Arc<Profile>,
+    pub signals: super::signals::Signals,
 }
 
 pub(super) struct Person {
@@ -110,6 +111,7 @@ pub(super) struct Person {
     pub media: [bool; 3],
     pub presence: &'static str,
     pub profile: Arc<Profile>,
+    pub signals: super::signals::Signals,
     pub input: Option<Input>,
     pub connected: bool,
     pub next_search_ms: u64,
@@ -150,6 +152,7 @@ impl Person {
         if moving {
             self.sitting = None;
             self.riding_horse = false;
+            self.signals.stand_for_movement();
         }
         moving
     }
@@ -172,6 +175,7 @@ impl Person {
             media: [false; 3],
             presence: "online",
             profile: Arc::new(Profile::new(profile)?),
+            signals: Default::default(),
             input: None,
             connected: true,
             next_search_ms: 0,
@@ -201,6 +205,7 @@ impl Person {
             media: self.media,
             presence: self.presence,
             profile: self.profile.clone(),
+            signals: self.signals.clone(),
         };
         if self.published.as_deref() != Some(&image) {
             self.published = Some(Arc::new(image));

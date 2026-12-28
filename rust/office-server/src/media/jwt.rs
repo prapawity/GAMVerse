@@ -76,7 +76,7 @@ mod tests {
         })
         .unwrap();
         const ISSUED_S: u64 = 1_700_000_000;
-        assert_eq!(fixture.as_array().unwrap().len(), 9);
+        assert_eq!(fixture.as_array().unwrap().len(), 10);
         for case in fixture.as_array().unwrap() {
             let room = case["room"].as_str().unwrap();
             let identity = case["identity"].as_str().unwrap();

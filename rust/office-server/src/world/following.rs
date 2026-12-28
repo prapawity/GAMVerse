@@ -84,6 +84,7 @@ impl World {
         self.stop_travel(id, true);
         let Some(p) = self.people.get_mut(id) else { return };
         p.riding_horse = false;
+        p.signals.stand_for_movement();
         p.input = None;
         self.tell(id, Notice::Follow { status: "started", target: other.into(), name: Some(target_name) });
         if follow.repath(self, id, now)

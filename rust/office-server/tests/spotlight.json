@@ -1,0 +1,313 @@
+[
+  {
+    "name": "consent and stop",
+    "steps": [
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "bystander",
+        "payload": {
+          "action": "respond",
+          "requestId": "latest",
+          "accept": true
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "alice",
+        "payload": {
+          "action": "respond",
+          "requestId": "latest",
+          "accept": true
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [
+          "alice"
+        ],
+        "rotated": false,
+        "requests": []
+      },
+      {
+        "sender": "bystander",
+        "payload": {
+          "action": "stop",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [
+          "alice"
+        ],
+        "rotated": false,
+        "requests": []
+      },
+      {
+        "sender": "alice",
+        "payload": {
+          "action": "stop",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": true,
+        "requests": []
+      }
+    ]
+  },
+  {
+    "name": "duplicate decline and cancel",
+    "steps": [
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "alice",
+        "payload": {
+          "action": "respond",
+          "requestId": "latest",
+          "accept": false
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": []
+      },
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "bystander",
+        "payload": {
+          "action": "cancel",
+          "requestId": "latest"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "cancel",
+          "requestId": "latest"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": []
+      }
+    ]
+  },
+  {
+    "name": "membership and requester role",
+    "steps": [
+      {
+        "sender": "alice",
+        "payload": {
+          "action": "request",
+          "targetUsername": "admin"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": []
+      },
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "outsider"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": []
+      },
+      {
+        "sender": "admin",
+        "payload": {
+          "action": "request",
+          "targetUsername": "alice"
+        },
+        "roles": {
+          "admin": "admin",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": true,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      },
+      {
+        "sender": "alice",
+        "payload": {
+          "action": "respond",
+          "requestId": "latest",
+          "accept": true
+        },
+        "roles": {
+          "admin": "user",
+          "alice": "user",
+          "bystander": "user"
+        },
+        "ok": false,
+        "usernames": [],
+        "rotated": false,
+        "requests": [
+          {
+            "fromUsername": "admin",
+            "targetUsername": "alice",
+            "expiresAtMs": 1700000030000
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -105,7 +105,7 @@ pub(super) fn input(v: &Value) -> bool {
         &["sprint", "moveSeq", "facingYaw"],
     )
 }
-pub(crate) fn valid(name: &str, v: &Value, client: bool) -> bool {
+pub fn valid(name: &str, v: &Value, client: bool) -> bool {
     if client { client_event(name, v) } else { server_event(name, v) }
 }
 fn client_event(name: &str, v: &Value) -> bool {

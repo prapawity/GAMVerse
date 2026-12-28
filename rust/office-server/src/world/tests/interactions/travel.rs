@@ -147,3 +147,22 @@ fn entering_a_mount_stops_an_established_follow_and_notifies_both_people() {
     assert!(w.people["a"].travel.is_none());
     assert!(w.people["a"].mount.driving());
 }
+
+#[test]
+fn refused_and_pending_journeys_keep_signals_until_route_acceptance() {
+    for signal in ["dance", "gesture"] {
+        let mut w = office();
+        join(&mut w, "a", -12., 6.);
+        w.event("a", signal, &if signal == "dance" { json!({"toggle":true}) } else { json!({"id":"read"}) }, 0);
+        let retained = |w: &World| if signal == "dance" { w.people["a"].signals.dancing } else { w.people["a"].signals.gesture == "read" };
+        assert!(retained(&w));
+        w.event("a", "auto-move-to-player", &json!({"targetSessionId":"missing"}), 0);
+        assert!(retained(&w), "refused {signal}");
+        w.event("a", "auto-move", &json!({"x":-6,"z":6}), 500);
+        assert!(retained(&w), "pending {signal}");
+        work(&mut w);
+        w.tick(550);
+        assert!(!w.people["a"].signals.dancing);
+        assert!(w.people["a"].signals.gesture.is_empty());
+    }
+}

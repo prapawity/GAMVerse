@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import type { TestContext } from "node:test";
 import { Client, Pool, type ClientConfig } from "pg";
 import express from "express";
-import { DEFAULT_CHARACTER_ID } from "@gammyverse/shared";
+import { DEFAULT_CHARACTER_ID, type ChatMessage, type ChatThreadSummary } from "@gammyverse/shared";
 import { finishedOfficeMapEndpoint } from "../../entrypoints/finishedOfficeMapEndpoint.js";
 import { tokenHash } from "../../infra/tokenHash.js";
 import type { Connection, Office } from "./connection.js";
@@ -29,7 +29,14 @@ const adminConfig: ClientConfig = suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL
     database: suppliedEnvironment.PGDATABASE ?? "postgres" };
 const configured = Boolean(suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL || suppliedEnvironment.PGHOST || suppliedEnvironment.PGDATABASE);
 
-interface RustOffice extends Office {
+export interface RustOffice extends Office {
+  chatHistory(username: string, scope: "office" | "dm", target?: string, before?: string): Promise<ChatMessage[]>;
+  chatThreads(username: string): Promise<ChatThreadSummary[]>;
+  chatRead(username: string, thread: string, lastReadId: string): Promise<void>;
+  chatActivity(username: string): Promise<{ id: string; scope: "office" | "dm"; recipientUsername?: string }[]>;
+  holdChatWrites(): Promise<{ release(): Promise<void>; waiting(): Promise<boolean> }>;
+  nodeChat(sender: string, text: string, recipient?: string): Promise<{ id: string; createdAt: string }>;
+
   activity(username: string): Promise<string[]>;
   diagnostics(): string;
 }
@@ -42,6 +49,10 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
   // These import infra/db, which must first see the Node fixture's mock configuration.
   const { jsonBodyParser } = await import("../../http/middleware.js");
   const { readFinishedOfficeMap } = await import("../finishedOfficeMap.js");
+  const { chatHistory, persistChatMessage } = await import("../chatRepository.js");
+  const { listChatThreads, markChatRead } = await import("../chatReads.js");
+  const { listChatActivity } = await import("../chatActivity.js");
+  const { getOfficeRole } = await import("../repository.js");
   const binary = resolve(suppliedEnvironment.CARGO_TARGET_DIR ?? "../../rust/target", "debug/office-server");
   try { await access(binary); } catch { return { skip: `needs the built Rust binary at ${binary}` }; }
   const name = `gamverse_rust_${process.pid}_${randomUUID().replaceAll("-", "")}`;
@@ -144,6 +155,41 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
       t.after(async () => { await Promise.all(connections.map(person => person.leave())); });
       return {
         diagnostics: () => diagnostics,
+        async chatHistory(username, scope, target, before) {
+          return chatHistory(username, officeId, scope, target, before, store!, (user, id) => getOfficeRole(user, id, false, store!));
+        },
+        async chatThreads(username) {
+          return listChatThreads(username, officeId, store!, (user, id) => getOfficeRole(user, id, false, store!));
+        },
+        async chatRead(username, thread, lastReadId) {
+          await markChatRead(username, officeId, { thread, lastReadId }, store!, (user, id) => getOfficeRole(user, id, false, store!));
+        },
+        async chatActivity(username) {
+          return listChatActivity(username, officeId, store!, (user, id) => getOfficeRole(user, id, false, store!));
+        },
+        async holdChatWrites() {
+          const client = await store!.connect();
+          try {
+            await client.query("BEGIN");
+            await client.query("SET LOCAL statement_timeout = '4s'");
+            await client.query("SET LOCAL idle_in_transaction_session_timeout = '15s'");
+            await client.query("LOCK TABLE app_office_chat_messages IN ACCESS EXCLUSIVE MODE");
+          } catch (error) { await client.query("ROLLBACK").catch(() => {}); client.release(); throw error; }
+          let released = false;
+          const release = async () => { if (released) return; released = true; try { await client.query("ROLLBACK"); } finally { client.release(); } };
+          t.after(release);
+          return { release, async waiting() {
+            const { rows } = await store!.query<{ waiting: boolean }>("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'INSERT INTO app_office_chat_messages%') AS waiting");
+            return rows[0]?.waiting === true;
+          } };
+        },
+        async nodeChat(sender, text, recipient) {
+          return persistChatMessage({ id: "", officeId, scope: recipient ? "dm" : "office", senderUsername: sender,
+            ...(recipient && { recipientUsername: recipient }), text, createdAt: "" }, store!);
+        },
+        async setNickname(username, nickname) {
+          await store!.query("UPDATE app_users SET nickname=$2 WHERE username=$1", [username, nickname]);
+        },
         async activity(username) {
           const { rows } = await store!.query<{ activity_type: string }>(
             "SELECT activity_type FROM app_office_activity WHERE office_id=$1 AND actor_username=$2 ORDER BY id",
@@ -179,6 +225,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
           }, body: JSON.stringify(path === "problem" ? body : { officeId, ...body }) });
           return { status: response.status, body: response.status === 204 ? undefined : await response.json() };
         },
+        async notifyBookings(username, allOffices) { await control("members/bookings", { username, ...(!allOffices && { officeId }) }); },
         async setRole(username, role) {
           await store!.query("UPDATE app_office_memberships SET role=$3 WHERE office_id=$1 AND username=$2", [officeId, username, role]);
           await control("members/recheck", { officeId, username });

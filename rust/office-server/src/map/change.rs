@@ -36,6 +36,7 @@ static WALL_ASSETS: std::sync::LazyLock<BTreeSet<&str>> = std::sync::LazyLock::n
 
 #[derive(Debug, Default)]
 pub struct Impact {
+    pub changed_props: usize,
     pub geometry: bool,
     pub navigation: bool,
     pub seats: bool,
@@ -137,6 +138,7 @@ fn compare(before: &Value, after: &Value, old: &Features, new: &Features) -> Opt
         if prev.zip(next).is_some_and(|(p, n)| same(p, n, PROP_FIELDS)) {
             continue;
         }
+        impact.changed_props += 1;
         impact.geometry = true;
         impact.seats |= old.seats.contains(*id) || new.seats.contains(*id);
         impact.navigation |= prev.is_some_and(|p| old.navigation(id, p)) || next.is_some_and(|p| new.navigation(id, p));

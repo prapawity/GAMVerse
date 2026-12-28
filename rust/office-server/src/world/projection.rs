@@ -1,4 +1,4 @@
-use super::{World, fields, person::Image};
+use super::{World, fields, person::Image, spotlight::SpotlightImage};
 use crate::protocol::{MAX_PEOPLE, SERVER_FRAME_BYTES};
 use office_rules::{Position, js_math::hypot};
 use std::{collections::BTreeMap, sync::Arc};
@@ -19,6 +19,7 @@ struct Known {
 #[derive(Default)]
 pub struct Projection {
     roster: Option<Arc<[String]>>,
+    spotlight: Option<Arc<SpotlightImage>>,
     observer: usize,
     known: Vec<Known>,
     free: Vec<u16>,
@@ -66,6 +67,7 @@ impl Target<'_> {
 /// Captured once for the entire tick. A join can also capture a full between ticks.
 pub struct Snapshot<'a> {
     roster: &'a Arc<[String]>,
+    spotlight: &'a Arc<SpotlightImage>,
     people: Vec<Target<'a>>,
 }
 
@@ -73,7 +75,7 @@ impl World {
     pub fn capture(&mut self) -> Snapshot<'_> {
         let roster = self.roster.get_or_insert_with(|| self.people.keys().cloned().collect());
         let people = self.people.iter_mut().map(|(id, p)| Target { session: id, position: p.position, image: p.publish(), deltas: Vec::new() }).collect();
-        Snapshot { roster, people }
+        Snapshot { roster, people, spotlight: &self.spotlight.image }
     }
 }
 
@@ -157,16 +159,30 @@ impl Projection {
             last.image = Some(person.image.clone());
             last.detailed = detailed;
         }
-        if count == 0 && !full {
+        let spotlight_changed = self.spotlight.as_ref().is_none_or(|s| !Arc::ptr_eq(s, snapshot.spotlight));
+        if count == 0 && !full && !spotlight_changed {
             return Ok(None);
         }
         // At most one removal per previous slot, one add/update per current slot.
         if count > MAX_PEOPLE * if full { 1 } else { 2 } {
             return Err(InvalidFrame);
         }
+        if out.is_empty() {
+            out.extend([1, 3, 0, 0]);
+        }
         out[2..4].copy_from_slice(&(count as u16).to_le_bytes());
-        if full {
-            out.extend([1, 0, 0, 0, 0]); // mandatory empty spotlight
+        if spotlight_changed {
+            let image = snapshot.spotlight;
+            out.push(1);
+            out.extend((image.epoch.len() as u16).to_le_bytes());
+            out.extend(image.epoch.as_bytes());
+            out.extend((image.usernames.len() as u16).to_le_bytes());
+            for name in &image.usernames {
+                out.extend((name.len() as u16).to_le_bytes());
+                out.extend(name.as_bytes());
+                out.push(1);
+            }
+            self.spotlight = Some(image.clone());
         } else {
             out.push(0);
         }

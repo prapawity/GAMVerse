@@ -33,6 +33,7 @@ fn run(fixture: &Value, load: Load) {
     let count = if follow { PEOPLE + GROUPS } else { PEOPLE };
     let (activity, mut records) = mpsc::channel(count * 2);
     let mut room = Room {
+        last_tick: None,
         office,
         id: "village".into(),
         editor: None,
@@ -239,4 +240,113 @@ fn conversation_room_ticks() {
     assert_eq!(room.seats.len(), PEOPLE);
     assert!(clients.iter().take(INSIDE).all(|(id, _, _)| room.world.voice_grant(id).is_some_and(|g| g.members.len() == LISTENERS)));
     report("140 people (70 in locked meetings, 70 walking), room tick", samples);
+}
+
+/// Exercise the command path and measure it separately from the 50 ms tick.
+/// The role, availability and chat rows here stand in for completed reads.
+/// Encoding, audience selection and each receiver's bounded queue are real.
+#[test]
+#[ignore = "release timing for live signals, chat and spotlight with 140 people"]
+fn social_room_ticks() {
+    use std::collections::BTreeMap;
+    let (mut room, mut records) = room();
+    room.capacity = PEOPLE;
+    let mut clients = Vec::new();
+    let mut roles = BTreeMap::new();
+    for i in 0..PEOPLE {
+        let username = format!("social{i}");
+        let (id, rx, _, line) = join(&mut room, &username);
+        roles.insert(username, if i == 0 { "admin".to_owned() } else { "user".to_owned() });
+        clients.push((id, line, rx));
+        while records.try_recv().is_ok() {}
+        for (_, _, rx) in &mut clients {
+            while rx.packets.try_recv().is_ok() {}
+        }
+    }
+    room.tick(50);
+    let input = |room: &mut Room, client: &(String, Uuid, line::Receiver), name: &str, payload: Value, now| {
+        room.input(Input { session: client.0.clone(), line_id: client.1, frame: json!({"event":name,"payload":payload}) }, now);
+    };
+    let mut command_times = vec![];
+    let mut times = vec![];
+    let mut replies = [0; 4];
+    for tick in 0..500 {
+        let now = 1000 + tick as u64 * TICK_INTERVAL_MS;
+        let before = Instant::now();
+        let i = tick % PEOPLE;
+        let (id, _, _) = &clients[i];
+        let user = format!("social{i}");
+        let other = format!("social{}", (i + 1) % PEOPLE);
+        // Seven people change pose and appearance on every turn.
+        for j in (tick % 20..PEOPLE).step_by(20) {
+            let client = &clients[j];
+            let enabled = (tick / 20) % 2 == 0;
+            input(&mut room, client, "hand-raise", json!({"raised":enabled}), now);
+            input(&mut room, client, "pet", json!(if enabled { "animal-cat" } else { "" }), now);
+            input(&mut room, client, "gesture", json!({"id":if enabled {"read"} else {""}}), now);
+            input(&mut room, client, "thing", json!({"id":if enabled {"coffee"} else {""}}), now);
+            if j % 2 == 0 {
+                input(&mut room, client, "input", json!({"x":0,"z":if enabled {1} else {-1}}), now);
+            }
+        }
+        input(&mut room, &clients[i], "reaction", json!({"emoji":"👍"}), now);
+        input(&mut room, &clients[i], "weapon-equip", json!("blaster-a"), now);
+        let (x, z) = room.world.position(id).unwrap();
+        input(&mut room, &clients[i], "blaster-shot", json!({"start":{"x":x+30.,"y":1,"z":z+30.},"end":{"x":x+32.,"y":1,"z":z+30.}}), now);
+        room.world.apply_nickname(id, Some(&format!("Name {tick}")));
+        let mut status = room.world.current_availability(id).unwrap();
+        status.update(&json!({"status":"coffee-break","customStatus":{"text":"Back soon","emoji":"☕","expiresAtMs":now+4000}}), now);
+        room.world.apply_availability(id, status, None, now);
+        if tick % 20 == 0 {
+            room.world.expire_status(now);
+            let admin = &clients[0].0;
+            let request = room.world.spotlight_prepare(admin, &json!({"action":"request","targetUsername":"social1"})).unwrap();
+            assert!(room.world.spotlight_apply(admin, request, &roles, now));
+            let speaker = &clients[1].0;
+            let snapshot = room.world.spotlight_sync(speaker).unwrap();
+            let accept =
+                room.world.spotlight_prepare(speaker, &json!({"action":"respond","requestId":snapshot["payload"]["incoming"][0]["id"],"accept":true})).unwrap();
+            assert!(room.world.spotlight_apply(speaker, accept, &roles, now));
+            assert!(room.world.spotlight_grant(speaker, true).is_some());
+        }
+        if tick % 20 == 10 {
+            let admin = &clients[0].0;
+            let stop = room.world.spotlight_prepare(admin, &json!({"action":"stop","targetUsername":"social1"})).unwrap();
+            assert!(room.world.spotlight_apply(admin, stop, &roles, now));
+            room.world.voice_jobs();
+        }
+        room.broadcast();
+        let scope = if tick % 2 == 0 { "office" } else { "dm" };
+        let mut chat = json!({"id":(tick+1).to_string(),"scope":scope,"sessionId":id,"officeId":room.office.to_string(),"senderUsername":user,"text":"Coffee?","createdAt":"2026-12-28T04:00:00.000Z"});
+        if scope == "dm" {
+            chat["recipientUsername"] = json!(other);
+        }
+        for recipient in room.world.chat_recipients(scope, id, Some(&other)) {
+            room.seats[&recipient].line.as_ref().unwrap().send(&json!({"type":"event","event":"chat-message","payload":chat}));
+        }
+        command_times.push(before.elapsed());
+        let before = Instant::now();
+        room.tick(now);
+        times.push(before.elapsed());
+        while records.try_recv().is_ok() {}
+        for (_, _, rx) in &mut clients {
+            while let Ok(packet) = rx.packets.try_recv() {
+                if packet.bytes[1] != 1 {
+                    continue;
+                }
+                let frame = decode_server(&packet.bytes).unwrap();
+                match frame["event"].as_str() {
+                    Some("reaction") => replies[0] += 1,
+                    Some("blaster-shot") => replies[1] += 1,
+                    Some("spotlight-state") => replies[2] += 1,
+                    Some("chat-message") => replies[3] += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    assert_eq!(replies, [500 * PEOPLE, 500 * (PEOPLE - 1), 50 * PEOPLE, 250 * (PEOPLE + 2)]);
+    assert_eq!(room.seats.len(), PEOPLE);
+    report("140 people, signals + chat + spotlight, command and delivery", command_times);
+    report("140 people, signals + chat + spotlight, room tick", times);
 }

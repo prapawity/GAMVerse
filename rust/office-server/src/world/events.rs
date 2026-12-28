@@ -1,34 +1,33 @@
-//! Every v1 client event is listed here. Later events are validated by the codec and ignored.
-//! They produce no side effects, replies or disconnections.
+//! Every v1 client event is listed here with its implementation status.
 //! Desk lookups and map edit requests run outside the simulation turn. The retired
 //! rollingChair command is accepted but never changes the person's mount.
 
 pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("input", "done"),
-    ("chat", "later"),
-    ("reaction", "later"),
-    ("hand-raise", "later"),
-    ("dance", "later"),
-    ("gesture", "later"),
-    ("thing", "later"),
+    ("chat", "done"),
+    ("reaction", "done"),
+    ("hand-raise", "done"),
+    ("dance", "done"),
+    ("gesture", "done"),
+    ("thing", "done"),
     ("jump", "done"),
     ("rollingChair", "done"),
-    ("character", "later"),
-    ("nickname", "later"),
-    ("pet", "later"),
-    ("weapon-equip", "later"),
+    ("character", "done"),
+    ("nickname", "done"),
+    ("pet", "done"),
+    ("weapon-equip", "done"),
     ("media-activity", "done"),
-    ("user-status", "later"),
-    ("spotlight", "later"),
-    ("spotlight-sync", "later"),
+    ("user-status", "done"),
+    ("spotlight", "done"),
+    ("spotlight-sync", "done"),
     ("request-spatial-state", "done"),
     ("request-office-map", "done"),
     ("map-edit-lock", "done"),
-    ("blaster-shot", "later"),
+    ("blaster-shot", "done"),
     ("vehicle", "done"),
     ("vehicle-interact", "done"),
     ("ghost-mode", "done"),
-    ("wave", "later"),
+    ("wave", "done"),
     ("follow-player", "done"),
     ("follow-stop", "done"),
     ("follow-cancel", "done"),
@@ -62,6 +61,9 @@ impl World {
         if matches!(name, "media-activity" | "conversation-snapshot-request" | "public-conversations-request" | "meet-sync" | "meeting-recording-control") {
             return self.social_event(id, name, payload, now_ms, true);
         }
+        if let Some(answer) = self.signal_event(id, name, payload, now_ms) {
+            return answer;
+        }
         self.navigation(id, name, payload);
         let Some(p) = self.people.get_mut(id) else {
             return vec![];
@@ -81,7 +83,7 @@ impl World {
             }
             "jump" if payload == true && p.can_jump(now_ms) => {
                 p.last_jump_ms = Some(now_ms);
-                self.broadcast(event("player-jump", json!({"sessionId":id})));
+                self.queue_broadcast(super::notices::Broadcast::Jump(id.into()));
             }
             "ghost-mode" => {
                 let Some(enabled) = payload.get("enabled").and_then(Value::as_bool) else {
@@ -93,7 +95,7 @@ impl World {
                 } else {
                     self.free_near(id);
                 }
-                self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":enabled})));
+                self.queue_broadcast(super::notices::Broadcast::Ghost { id: id.into(), enabled });
             }
             "auto-move" | "auto-move-to-player" | "auto-move-to-restroom" | "auto-move-cancel" | "follow-player" | "follow-stop" | "follow-cancel" => {
                 if crate::protocol::valid_event(name, payload, true) {

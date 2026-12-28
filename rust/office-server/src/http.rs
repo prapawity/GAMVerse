@@ -92,6 +92,12 @@ async fn ask<T>(room: &Handle, command: impl FnOnce(oneshot::Sender<T>) -> Comma
     timeout(CONTROL_TIMEOUT, rx).await.ok()?.ok()
 }
 
+pub(crate) async fn request_refresh(room: &Handle) -> Option<bool> {
+    let (tx, rx) = oneshot::channel();
+    room.controls.try_send(Command::Refresh(tx)).ok()?;
+    timeout(crate::actor::refresh::REFRESH_TIMEOUT, rx).await.ok()?.ok()
+}
+
 async fn office_map(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Response {
     let Some(hash) = cookie_hash(&headers) else { return error(StatusCode::UNAUTHORIZED, "Authentication required.") };
     let forbidden = || error(StatusCode::FORBIDDEN, "You are not in this office.");
@@ -117,9 +123,9 @@ async fn metrics(State(app): State<App>, headers: HeaderMap) -> Response {
     (
         [(header::CACHE_CONTROL, "no-store")],
         Json(json!({
-            "ready":app.pool.is_some() && !*app.stop.borrow() && database::ready(app.pool.as_ref()).await.is_ok(),
+            "ready":app.pool.is_some() && database::ready(app.pool.as_ref()).await.is_ok(),
             "activeRoomCount":rooms.len(),"activeParticipantCount":people,
-            "recentErrorCount":crate::recent_errors(),"runtime":{"counters":{"proximityPairChecks":office_server::world::PAIR_CHECKS.load(std::sync::atomic::Ordering::Relaxed),"proximityPossiblePairs":office_server::world::POSSIBLE_PAIRS.load(std::sync::atomic::Ordering::Relaxed)}},"voice":app.config.media.current()
+            "recentErrorCount":crate::recent_errors(),"runtime":crate::metrics::snapshot().await,"voice":app.config.media.current()
         })),
     )
         .into_response()
@@ -143,15 +149,20 @@ async fn control(State(app): State<App>, Path((group, action)): Path<(String, St
     let id = office.and_then(office_id);
     let user = body["username"].as_str().filter(|s| !s.is_empty());
     match (group.as_str(), action.as_str()) {
-        ("members", "recheck" | "kick") => {
+        ("members", "recheck" | "kick" | "bookings") => {
             let invalid = || bad("Username and a valid office id are required.");
             let Some(user) = user else { return invalid() };
             if body.get("officeId").is_some() && id.is_none() {
                 return invalid();
             }
-            let Some(rooms) = app.directory.offices(id).await else { return UNAVAILABLE.into_response() };
+            let Some(rooms) = app.directory.offices(id).await else { return error(UNAVAILABLE, "Could not check this member.") };
             for room in rooms {
-                if ask(&room, |tx| Command::Check(user.into(), tx)).await != Some(true) {
+                let delivered = if action == "bookings" {
+                    ask(&room, |tx| Command::Bookings(user.into(), tx)).await.is_some()
+                } else {
+                    ask(&room, |tx| Command::Check(user.into(), tx)).await == Some(true)
+                };
+                if !delivered {
                     log("error", "office.member.recheck.failed", json!({"officeId":office}));
                     return error(UNAVAILABLE, "Could not check this member.");
                 }
@@ -233,6 +244,7 @@ mod tests {
             ("members/kick-account", 200),
             ("members/kick", 204),
             ("members/recheck", 204),
+            ("members/bookings", 204),
         ] {
             assert_eq!(request(action, valid, "incorrect").await.status(), 401);
             assert_eq!(request(action, "{}", TOKEN).await.status(), 400);
@@ -250,6 +262,25 @@ mod tests {
         assert_eq!(request("members/recheck", r#"{"username":"alice","officeId":null}"#, TOKEN).await.status(), 400);
         assert_eq!(request("members/recheck", "{", "incorrect").await.status(), 400);
         assert_eq!(metrics(State(app), HeaderMap::new()).await.status(), 401);
+    }
+
+    #[tokio::test]
+    async fn operations_metrics_have_the_service_contract_even_without_a_database() {
+        let (app, _stop) = fixture();
+        let mut headers = HeaderMap::new();
+        headers.insert("x-internal-service-token", TOKEN.parse().unwrap());
+        let response = metrics(State(app), headers).await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let bytes = axum::body::to_bytes(response.into_body(), 16_384).await.unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body.as_object().unwrap().len(), 6);
+        assert_eq!(body["ready"], false);
+        assert_eq!(body["activeRoomCount"], 0);
+        assert_eq!(body["activeParticipantCount"], 0);
+        assert!(body["recentErrorCount"].is_u64());
+        assert_eq!(body["voice"], json!({"answers":null,"silentSinceMs":null}));
+        assert_eq!(body["runtime"]["instrumentationVersion"], 4);
     }
 
     #[tokio::test]

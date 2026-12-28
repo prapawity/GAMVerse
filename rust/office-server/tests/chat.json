@@ -1,0 +1,236 @@
+{
+  "text": [
+    {
+      "input": "hello",
+      "output": "hello"
+    },
+    {
+      "input": " \r\nhello\rthere \t",
+      "output": "hello\nthere"
+    },
+    {
+      "input": "a\u0000b\u000bcd",
+      "output": "abcd"
+    },
+    {
+      "input": "﻿hello ",
+      "output": "hello"
+    },
+    {
+      "input": "x",
+      "output": "x"
+    },
+    {
+      "input": "👋\nworld",
+      "output": "👋\nworld"
+    },
+    {
+      "input": " x ",
+      "output": "x"
+    },
+    {
+      "input": "",
+      "output": ""
+    },
+    {
+      "input": "\u0000\r\n",
+      "output": ""
+    }
+  ],
+  "rates": [
+    [
+      {
+        "user": "alice",
+        "at": 0,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 0,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 499,
+        "accepted": false
+      },
+      {
+        "user": "bob",
+        "at": 499,
+        "accepted": false
+      },
+      {
+        "user": "alice",
+        "at": 500,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 500,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 1000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 1000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 1500,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 1500,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 2000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 2000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 2500,
+        "accepted": false
+      },
+      {
+        "user": "bob",
+        "at": 2500,
+        "accepted": false
+      },
+      {
+        "user": "alice",
+        "at": 4999,
+        "accepted": false
+      },
+      {
+        "user": "bob",
+        "at": 4999,
+        "accepted": false
+      },
+      {
+        "user": "alice",
+        "at": 5000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 5000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 5500,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 5500,
+        "accepted": true
+      }
+    ],
+    [
+      {
+        "user": "alice",
+        "at": 0,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 0,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 5000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 5000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 5000,
+        "accepted": false
+      },
+      {
+        "user": "bob",
+        "at": 5000,
+        "accepted": false
+      },
+      {
+        "user": "alice",
+        "at": 5500,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 5500,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 6000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 6000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 6500,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 6500,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 7000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 7000,
+        "accepted": true
+      },
+      {
+        "user": "alice",
+        "at": 7500,
+        "accepted": false
+      },
+      {
+        "user": "bob",
+        "at": 7500,
+        "accepted": false
+      },
+      {
+        "user": "alice",
+        "at": 10000,
+        "accepted": true
+      },
+      {
+        "user": "bob",
+        "at": 10000,
+        "accepted": true
+      }
+    ]
+  ]
+}

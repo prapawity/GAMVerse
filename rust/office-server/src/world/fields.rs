@@ -85,10 +85,11 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
             && p.mount == now.mount
             && p.sitting == now.sitting
             && p.world_version == now.world_version
+            && p.signals == now.signals
     }) {
         return out.finish();
     }
-    // Deferred features stay at their v1 defaults for the whole session.
+    // Public profile and person signals follow the reference field order.
     let profile = &now.profile;
     let old = before.map(|p| &p.profile);
     if before.is_none_or(|p| p.world_version != now.world_version) {
@@ -103,8 +104,8 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
     if old.is_none_or(|p| p.character_id != profile.character_id) {
         out.string(14, &profile.character_id);
     }
-    if before.is_none() {
-        out.string(15, ""); // petId
+    if before.is_none_or(|p| p.signals.pet != now.signals.pet) {
+        out.string(15, &now.signals.pet);
     }
     if before.is_none_or(|p| p.mount.vehicle != now.mount.vehicle) {
         out.string(16, now.mount.vehicle.as_deref().unwrap_or_default());
@@ -116,10 +117,14 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
     if before.is_none_or(|p| p.sitting != now.sitting) {
         out.string(19, now.sitting.as_deref().unwrap_or_default());
     }
-    if before.is_none() {
-        out.put(20, &[0]); // dancing
-        out.put(21, &[0]); // handRaised
-        out.string(22, ""); // weaponId
+    if before.is_none_or(|p| p.signals.dancing != now.signals.dancing) {
+        out.put(20, &[now.signals.dancing.into()]);
+    }
+    if before.is_none_or(|p| p.signals.hand_raised != now.signals.hand_raised) {
+        out.put(21, &[now.signals.hand_raised.into()]);
+    }
+    if before.is_none_or(|p| p.signals.weapon != now.signals.weapon) {
+        out.string(22, &now.signals.weapon);
     }
     if old.is_none_or(|p| p.status != profile.status) {
         out.string(23, &profile.status);
@@ -146,9 +151,15 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
     }
     if before.is_none() {
         out.put(32, &[0]); // rollingChair
-        out.string(33, ""); // gestureId
-        out.put(34, &0_f64.to_le_bytes()); // gestureStartedAtMs
-        out.string(35, ""); // handThingId
+    }
+    if before.is_none_or(|p| p.signals.gesture != now.signals.gesture) {
+        out.string(33, &now.signals.gesture);
+    }
+    if before.is_none_or(|p| p.signals.gesture_started_ms != now.signals.gesture_started_ms) {
+        out.put(34, &now.signals.gesture_started_ms.to_le_bytes());
+    }
+    if before.is_none_or(|p| p.signals.thing != now.signals.thing) {
+        out.string(35, &now.signals.thing);
     }
     if before.is_none_or(|p| p.riding_horse != now.riding_horse) {
         out.put(36, &[now.riding_horse.into()]);

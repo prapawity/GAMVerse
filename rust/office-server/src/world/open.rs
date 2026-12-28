@@ -5,8 +5,10 @@ impl World {
         Self::for_office(map, "12345678-1234-1234-1234-123456789abc".into(), 0)
     }
     pub fn for_office(map: FinishedMap, office: String, epoch_ms: u64) -> Self {
+        super::signals::initialize();
         Self {
             world_version: 4,
+            spotlight: Default::default(),
             retired_maps: Vec::new(),
             access: private_access::Access::new(&map),
             vehicles: vehicles::Vehicles::new(&map),

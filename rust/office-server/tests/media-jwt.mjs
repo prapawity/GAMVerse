@@ -22,8 +22,10 @@ for(const kind of ['meeting','private','proximity'])for(const mode of ['join','l
   const result=kind==='proximity'?await createProximityAudioToken('alice',identity,'office',epoch,mode):await (kind==='meeting'?createMeetingAudioToken:createPrivateVoiceToken)('alice',identity,{...descriptor,kind},mode);
   add(kind,result.token,identity,result.roomName,kind==='meeting'?300:60,mode==='join');
 }
-const spotlight=await createSpotlightToken('alice',identity,`office-office-spotlight-${epoch}`,false);
-add('spotlight',spotlight.token,identity,spotlight.roomName,60,false);
+for(const publish of [false,true]){
+const spotlight=await createSpotlightToken('alice',identity,`office-office-spotlight-${epoch}`,publish);
+add('spotlight',spotlight.token,identity,spotlight.roomName,60,publish);
+}
 const check=await createConnectionCheckTickets('check-fixture');
 for(const name of ['speak','listen'])add('check',check[name],name,'check-fixture',60,name==='speak');
 writeFileSync(new URL('./media-jwt.json',import.meta.url),JSON.stringify(cases,null,2)+'\n');

@@ -24,7 +24,7 @@ pub(super) async fn refresh(app: &App, office: Option<&str>, id: Option<Uuid>) -
         }
     }
     for room in rooms {
-        if ask(&room, Command::Refresh).await != Some(true) {
+        if request_refresh(&room).await != Some(true) {
             return failure();
         }
     }
@@ -97,6 +97,7 @@ pub(super) async fn zone(app: &App, body: &Value, id: Option<Uuid>) -> Response 
     };
     let Some(id) = id else { return StatusCode::NO_CONTENT.into_response() };
     let Some(rooms) = app.directory.offices(Some(id)).await else { return UNAVAILABLE.into_response() };
+    let count = rooms.len();
     for room in rooms {
         let Some((map, geometry)) = ask(&room, Command::ZoneRead).await else { return UNAVAILABLE.into_response() };
         let change = map::ZoneUpdate { zone: zone.into(), name: name.into(), owner: (!owner.is_empty()).then(|| owner.into()) };
@@ -106,6 +107,13 @@ pub(super) async fn zone(app: &App, body: &Value, id: Option<Uuid>) -> Response 
         {
             return error(UNAVAILABLE, "Could not refresh office map.");
         }
+    }
+    if count > 0 {
+        log(
+            "info",
+            "office.desk-zone.updated",
+            json!({"officeId":id.to_string(),"zoneId":zone,"ownerUsername":(!owner.is_empty()).then_some(owner),"roomCount":count}),
+        );
     }
     StatusCode::NO_CONTENT.into_response()
 }

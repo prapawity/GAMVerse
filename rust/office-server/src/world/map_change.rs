@@ -31,6 +31,10 @@ impl PreparedMap {
 }
 
 impl World {
+    pub fn world_version(&self) -> u8 {
+        self.world_version
+    }
+
     /// The room drops retired geometry on its blocking preparation worker.
     pub fn take_retired_maps(&mut self) -> Vec<PreparedMap> {
         std::mem::take(&mut self.retired_maps)
@@ -44,10 +48,7 @@ impl World {
         seats_changed: bool,
         now_ms: u64,
     ) -> Option<Vec<String>> {
-        if navigation_changed && geometry_changed {
-            next.catch_up_vehicles(self);
-        }
-        if navigation_changed && geometry_changed && !self.map_plan_current(&next) {
+        if navigation_changed && geometry_changed && !next.ready_to_apply(self) {
             self.retired_maps.push(next);
             return None;
         }

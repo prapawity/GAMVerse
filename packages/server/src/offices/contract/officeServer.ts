@@ -31,7 +31,8 @@ export function contractMap(version: number) {
     props: [{ ...prop, id: "seat", asset: chair.asset, x: 0, z: 10 },
       { ...prop, id: "car", asset: car.asset, x: 0, z: -10, collision: true }],
     zones: [{ id: "studio", kind: "meeting", name: "Studio", x: 12, z: 0, width: 6, depth: 6, color: "#ffffff" },
-      { id: "desk", kind: "private", name: "Personal desk", x: 24, z: -24, width: 6, depth: 6, color: "#ffffff", ownerUsername: "desk_speaker" }],
+      { id: "desk", kind: "private", name: "Personal desk", x: 24, z: -24, width: 6, depth: 6, color: "#ffffff", ownerUsername: "desk_speaker" },
+      { id: "washroom", kind: "restroom", name: "Restroom", x: -20, z: -23, width: 5, depth: 5, color: "#ffffff" }],
   } };
 }
 
@@ -157,6 +158,8 @@ export async function startOfficeServer() {
     return config;
   };
   const roles = new Map<string, "admin" | "user">();
+  const nicknames = new Map<string, string>();
+  const availability = new Map<string, {status:string; custom_status_text:string; custom_status_emoji:string; custom_status_expires_at:Date|null}>();
   const role = (office: string, username: string) => ({ owner_username: "owner",
     membership_role: removed.has(office + username) || username === "visitor" ? null : roles.get(office + username) ?? "user" });
   function rows(sql: string, values: string[]) {
@@ -164,8 +167,11 @@ export async function startOfficeServer() {
       ({ token_hash, username, ...role(values[0]!, username) }));
     if (sql.includes("FROM app_sessions sessions")) {
       const username = users.get(values[0]!);
-      return username ? [{ username, character_id: DEFAULT_CHARACTER_ID, created_at: new Date(), expires_at: new Date(Date.now() + SESSION_LEFT_MS) }] : [];
+      return username ? [{ username, nickname:nicknames.get(username) ?? null, character_id: DEFAULT_CHARACTER_ID, created_at: new Date(), expires_at: new Date(Date.now() + SESSION_LEFT_MS) }] : [];
     }
+    if (sql.includes("SELECT nickname FROM app_users")) return [{ nickname:nicknames.get(values[0]!) ?? null }];
+    if (sql.includes("SELECT status, custom_status_text")) { const saved=availability.get(values[0]!+values[1]!); return saved ? [saved] : []; }
+    if (sql.includes("INSERT INTO app_office_user_availability")) { availability.set(values[0]!+values[1]!,{status:values[2]!,custom_status_text:values[3]!,custom_status_emoji:values[4]!,custom_status_expires_at:values[5] == null ? null : new Date(values[5])}); return []; }
     if (sql.includes("AS membership_role")) return [role(values[0]!, values[1]!)];
     if (sql.includes("SELECT maps.config")) {
       const version = versionOf(values[0]!);
@@ -261,6 +267,8 @@ export async function startOfficeServer() {
           await handler({ headers: {}, method: "POST", path: `/media/${path}`, params: {}, on() {}, destroy() {}, body: path === "problem" ? body : { officeId, ...body }, header: (name: string) => name.toLowerCase() === "cookie" && token ? `gv_session=${token}` : undefined }, response);
           return { status, body: result };
         },
+        async notifyBookings(username, allOffices) { await OfficeRoom.tellAboutBookings(username, allOffices ? undefined : officeId); },
+        async setNickname(name, nickname) { nicknames.set(name, nickname); },
         async setRole(name, role) { roles.set(officeId + name, role); await OfficeRoom.recheckMember(name, officeId); },
         async removeMember(name) { removed.add(officeId + name); await OfficeRoom.recheckMember(name, officeId); },
         async addWall() { changed.add(officeId); await OfficeRoom.updateMap(officeId); },

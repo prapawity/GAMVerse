@@ -41,7 +41,7 @@ fn direct_audiences_are_not_the_transitive_group_and_grace_ends_once() {
     w.refresh_voice(9200);
     let jobs = w.voice_jobs();
     assert!(matches!(&jobs[..],[VoiceJob::Remove{room,identities}] if room==&grant.room_name && identities.len()==3));
-    assert!(w.audiences().is_empty());
+    assert!(!w.audiences().contains_key(&grant.room_name));
     w.refresh_voice(9250);
     assert!(w.voice_jobs().is_empty());
     assert!(w.restore("bob", &json!({"role":"user"})));

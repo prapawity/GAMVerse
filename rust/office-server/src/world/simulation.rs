@@ -10,7 +10,13 @@ const GHOST_HINT_COOLDOWN_MS: u64 = 3_500;
 const BLOCKED_DISTANCE_M: f64 = 0.01;
 impl World {
     pub fn tick(&mut self, now_ms: u64) {
+        self.spotlight_tick(self.talk.epoch_ms.saturating_add(now_ms));
+        self.expire_signals(now_ms);
         self.private_reconcile(now_ms);
+        if self.people.is_empty() {
+            crate::counters::EMPTY.add(1);
+            return;
+        }
         self.recover_blocked(now_ms);
         for p in self.people.values_mut() {
             p.moving = false;
@@ -20,7 +26,21 @@ impl World {
             if !person.online() {
                 continue;
             }
-            if let Some(input) = person.input {
+            let input = person.input.filter(|input| {
+                let stopped = now_ms.saturating_sub(input.at_ms) > INPUT_TIMEOUT_MS;
+                let intent = if stopped { Intent::default() } else { input.intent };
+                let skip = intent.x == 0.
+                    && intent.z == 0.
+                    && person.travel.is_none()
+                    && !person.mount.driving()
+                    && (person.sitting.is_some() || person.riding_horse || now_ms < person.next_offer_ms)
+                    && person.rotation == facing(intent, person.sitting.is_some(), false, person.rotation);
+                if skip {
+                    crate::counters::STATIONARY.add(1);
+                }
+                !skip
+            });
+            if let Some(input) = input {
                 let intent = if now_ms.saturating_sub(input.at_ms) > INPUT_TIMEOUT_MS { Intent::default() } else { input.intent };
                 let driving = person.mount.driving();
                 let rules = self.vehicles.rules(&self.map, person.mount.driver(), person.ghost, input.sprint);
@@ -55,6 +75,9 @@ impl World {
                     }
                 }
                 let rotation = facing(intent, person.sitting.is_some(), driving, person.rotation);
+                if next != person.position {
+                    person.signals.clear_walking_gesture();
+                }
                 person.position = next;
                 person.rotation = rotation;
             }

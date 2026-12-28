@@ -4,6 +4,42 @@ use crate::fences::Registry;
 use serde_json::json;
 const NO_PLACE: crate::line::End = (4014, "There is no free place to stand in this office.");
 
+// Keep the completed export and access read. While workers compute fresh poses
+// the actor still ticks and observes revocations. Only the last attempt runs
+// inline, in the very turn which commits the result.
+const MAX_REPLANS: usize = 2;
+// The first plan is inside the read budget. A refresh can then take two
+// worker attempts and the final synchronous turn, plus scheduling time.
+pub(crate) const REFRESH_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(
+    (crate::config::QUERY_TIMEOUT.as_millis() + (MAX_REPLANS as u128 + 1) * office_server::world::PreparedMap::PLAN_TIMEOUT.as_millis() + 1000) as u64,
+);
+#[derive(Default)]
+pub(super) struct Replans(usize);
+impl Replans {
+    pub fn retry(&mut self, room: &Room, update: &mut map::Update) -> bool {
+        if !update.needs_plan() || !update.prepared.complete() || update.prepared.ready_to_apply(&room.world) || self.0 >= MAX_REPLANS {
+            return false;
+        }
+        self.0 += 1;
+        true
+    }
+    pub fn apply(self, room: &mut Room, mut update: map::Update, desks: &mut Commands, assignment: &mut Assignment, registry: &Registry) -> bool {
+        if self.0 < MAX_REPLANS || !update.prepared.complete() || update.prepared.ready_to_apply(&room.world) {
+            return apply(room, update, desks, assignment, registry);
+        }
+        let started = std::time::Instant::now();
+        update.prepared = update.prepared.plan(room.world.map_occupants());
+        let applied = apply(room, update, desks, assignment, registry);
+        crate::log(
+            "info",
+            "office.map.inline-plan",
+            json!({"roomId":room.id, "officeId":room.office.to_string(), "replans":self.0,
+            "durationMs":started.elapsed().as_secs_f64()*1000., "applied":applied}),
+        );
+        applied
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Refresh {
     replies: Vec<oneshot::Sender<bool>>,
@@ -37,12 +73,26 @@ pub(super) fn apply(room: &mut Room, update: map::Update, desks: &mut Commands, 
     let map::Update { public, delivery, prepared } = update;
     let impact = &delivery.impact;
     let now = now_ms();
+    let relocated = prepared.relocated();
     let removed = room.world.apply_map(prepared, impact.navigation, impact.geometry, impact.seats, now);
     let retired = room.world.take_retired_maps();
     let Some(removed) = removed else {
         tokio::task::spawn_blocking(move || drop((public, delivery, retired)));
         return false;
     };
+    office_server::counters::MAP_APPLIES.add(1);
+    if delivery.patch.is_some() {
+        office_server::counters::MAP_PATCHES.add(1);
+    }
+    crate::log(
+        "info",
+        "office.map.applied",
+        json!({
+            "officeId":room.office.to_string(),"roomId":room.id,"worldGeometryChanged":impact.geometry,
+            "navigationChanged":impact.navigation,"seatsChanged":impact.seats,"changedPropCount":impact.changed_props,
+            "worldVersion":room.world.world_version(),"playerCount":room.seats.len(),"relocatedPlayers":relocated
+        }),
+    );
     if impact.navigation {
         desks.map_changed(room);
     }

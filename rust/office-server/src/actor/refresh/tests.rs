@@ -321,3 +321,122 @@ async fn moving_a_meeting_publishes_departure_and_clears_the_conversation_before
     assert_eq!(names, ["media-zone", "conversation-snapshot", "office-map"]);
     assert_eq!(sent.iter().find(|v| v["event"] == "conversation-snapshot").unwrap()["payload"]["conversation"], Value::Null);
 }
+
+fn wall(mut data: Value, x: f64, z: f64, width: f64, depth: f64) -> Value {
+    data["configVersion"] = 8.into();
+    data["map"]["configVersion"] = 8.into();
+    data["map"]["desksVersion"] = 11.into();
+    data["map"]["config"]["layout"]["walls"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"new","axis":"vertical","x":x,"z":z,"thickness":width,"length":depth,"height":2.4}));
+    for key in ["blockers", "ghostBlockers"] {
+        data[key].as_array_mut().unwrap().push(json!({"x":x,"z":z,"width":width,"depth":depth}));
+    }
+    data
+}
+
+#[tokio::test]
+async fn a_walker_and_driver_moving_on_every_tick_do_not_starve_a_live_wall() {
+    let (controls, mut rx) = tokio::sync::mpsc::channel(1);
+    let (inputs, _) = tokio::sync::mpsc::channel(1);
+    let handle = crate::actor::Handle { office: uuid::Uuid::new_v4(), id: "live".into(), controls, inputs };
+    let caller = tokio::spawn(async move { crate::http::request_refresh(&handle).await });
+    let Some(crate::actor::Command::Refresh(reply)) = rx.recv().await else { panic!("missing refresh") };
+    // Simulate a successful, slow export. Only the remaining planning
+    // attempts can carry us past the ordinary five-second control timeout.
+    tokio::time::sleep(crate::config::QUERY_TIMEOUT - std::time::Duration::from_millis(100)).await;
+    let mut data = fixture();
+    let horse = json!({"id":"horse","vehicleId":"mount-horse","asset":"mount-horse","x":0,"z":-10,"rotation":0,
+        "width":0.9,"depth":2.2,"clearanceM":0.25,"collision":true,"drivable":true});
+    data["vehicles"] = json!([horse]);
+    data["map"]["config"]["layout"]["props"].as_array_mut().unwrap().push(horse);
+    let (mut room, _records) = room_from_map(data.clone());
+    let mut commands = commands(&room);
+    let (a, mut alice, _, _) = join(&mut room, "alice");
+    let (o, mut bob) = opening(json!({"type":"join","options":{"lastPosition":{"x":-2,"z":-10}}}), "bob");
+    let b = room.enter(o, Some(account("bob", Some("user"))), 1, 1).unwrap();
+    room.world.event(&b, "vehicle-interact", &json!({"propId":"horse"}), 1);
+    for id in [&a, &b] {
+        room.world.event(id, "input", &json!({"x":-1,"z":0}), 1);
+    }
+    room.tick(50);
+    assert!(events(&mut bob).iter().any(|f| f["event"] == "vehicle-interact-status" && f["payload"]["status"] == "entered"));
+    events(&mut alice);
+    let mut update = prepare(&room, wall(data, -10., 0., 4., 5.)).unwrap();
+    let mut tries = Replans::default();
+    let mut attempts = 0;
+    let last_driver = loop {
+        let old = [room.world.position(&a), room.world.position(&b)];
+        tokio::time::sleep(std::time::Duration::from_millis(TICK_INTERVAL_MS)).await;
+        room.tick(100 + attempts * TICK_INTERVAL_MS);
+        for (i, id) in [&a, &b].iter().enumerate() {
+            assert!(room.world.position(id).unwrap().0 < old[i].unwrap().0);
+        }
+        assert!(!room.world.map_plan_current(&update.prepared));
+        if !tries.retry(&room, &mut update) {
+            break room.world.position(&b);
+        }
+        attempts += 1;
+        assert!(attempts <= 2);
+        update.prepared = update.prepared.plan(room.world.map_occupants());
+    };
+    assert_eq!(attempts, 2);
+    assert!(tries.apply(&mut room, update, &mut commands, &mut Assignment::default(), &Registry::default()));
+    reply.send(true).unwrap();
+    assert_eq!(caller.await.unwrap(), Some(true));
+    assert_eq!(room.world.position(&b), last_driver);
+    let (x, z) = room.world.position(&a).unwrap();
+    assert!((x + 10.).abs() >= 2.25 || z.abs() >= 2.75);
+    for rx in [&mut alice, &mut bob] {
+        assert_eq!(events(rx).iter().filter(|f| f["event"] == "office-map" && f["payload"]["revision"] == 1).count(), 1);
+    }
+}
+
+#[tokio::test]
+async fn many_blocked_people_get_distinct_destinations_from_the_same_export() {
+    let data = fixture();
+    let (mut room, mut records) = room_from_map(data.clone());
+    room.capacity = 140;
+    let mut lines = Vec::new();
+    for i in 0..140 {
+        let user = format!("walker{i}");
+        let (o, rx) = opening(json!({"type":"join","options":{"lastPosition":{"x":-22.+(i%14) as f64*1.2,"z":-20.+(i/14) as f64*1.2}}}), &user);
+        let id = room.enter(o, Some(account(&user, Some("user"))), 1, 1).unwrap();
+        lines.push((id, rx));
+        while records.try_recv().is_ok() {}
+        for (_, rx) in &mut lines {
+            while rx.packets.try_recv().is_ok() {}
+        }
+    }
+    let update = prepare(&room, wall(data, -14., -14., 18., 14.)).unwrap();
+    assert_eq!(update.prepared.relocated(), 140);
+    let mut cmds = commands(&room);
+    assert!(Replans::default().apply(&mut room, update, &mut cmds, &mut Assignment::default(), &Registry::default()));
+    let mut occupied: Vec<(f64, f64)> = Vec::new();
+    for (id, _) in &lines {
+        let (x, z) = room.world.position(id).unwrap();
+        assert!((x + 14.).abs() >= 9.25 || (z + 14.).abs() >= 7.25);
+        assert!(occupied.iter().all(|(ox, oz)| (ox - x).hypot(oz - z) >= 0.9));
+        occupied.push((x, z));
+    }
+}
+
+#[tokio::test]
+async fn retries_stop_as_soon_as_a_plan_is_current_and_are_bounded_per_export() {
+    let data = fixture();
+    let (mut room, _records) = room_from_map(data.clone());
+    let (a, _rx, _, _) = join(&mut room, "alice");
+    let mut update = prepare(&room, wall(data, -10., 0., 3., 3.)).unwrap();
+    let mut tries = Replans::default();
+    room.world.set_role(&a, "maintainer");
+    assert!(tries.retry(&room, &mut update));
+    update.prepared = update.prepared.plan(room.world.map_occupants());
+    assert!(!tries.retry(&room, &mut update));
+    room.world.set_role(&a, "user");
+    assert!(tries.retry(&room, &mut update));
+    assert!(!tries.retry(&room, &mut update));
+    assert!(Replans::default().retry(&room, &mut update));
+    let mut cmds = commands(&room);
+    assert!(tries.apply(&mut room, update, &mut cmds, &mut Assignment::default(), &Registry::default()));
+}

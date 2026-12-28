@@ -209,11 +209,11 @@ Realtime reads `OFFICE_PROTOCOL` at startup. Its uncached `GET /media/office-pro
 
 `packages/shared/src/officeProtocol/` defines the wire contract. Each binary WebSocket message starts with version and kind bytes. Controls and infrequent events use UTF-8 JSON. Full state and patches use per-observer player slots, field masks and little-endian values. Only the room's spatial view grants the detailed fields. Positions round to IEEE 754 binary32, movement intent stays binary64 and sequence numbers are unsigned 32-bit. The movement frame carries intent and optional fields in flag order. The v1 `auto-move` event accepts an optional boolean `doubleClick`. Both servers triple place travel speed when it is true and use ordinary place travel speed when it is false or omitted. `rust/office-protocol.json` pairs example bytes with their decoded meanings, including refusals and invalid frames.
 
-The experimental `rust/office-server` binary speaks v1 only. Nothing in Compose, the browser or the Node entrypoints selects it. For an isolated run it needs `OFFICE_PROTOCOL=all` or an office UUID list, the realtime PostgreSQL settings, a shared `INTERNAL_SERVICE_TOKEN` of at least 32 bytes and `FINISHED_MAP_URL` pointing to the API's private `POST /internal/offices/finished-map`. The process checks the existing migration ledger through 53 and never initializes a database. Without PostgreSQL it can serve development health checks but cannot admit people. PostgreSQL connections currently require a trusted network without mandatory TLS.
+The experimental `rust/office-server` binary speaks v1 only. Nothing in Compose, the browser or the Node entrypoints selects it. For an isolated run it needs `OFFICE_PROTOCOL=all` or an office UUID list, the realtime PostgreSQL settings, a shared `INTERNAL_SERVICE_TOKEN` of at least 32 bytes and `FINISHED_MAP_URL` pointing to the API's private `POST /internal/offices/finished-map`. The process checks the existing migration ledger through 54 and never initializes a database. Without PostgreSQL it can serve development health checks but cannot admit people. PostgreSQL connections currently require a trusted network without mandatory TLS.
 
 The API reads the active layout, props, desks and their independent revision counters in one read-only repeatable-read transaction. The private map export requires version 2. Shared TypeScript resolves wall openings, ordinary and ghost blockers, spawn points, voice zones and their owners, indoor voice areas, floor heights, interaction distances, seat references and anchors, vehicle ids, local footprints and clearances. The catalogue stays in TypeScript. Vehicle props, including generated mount stops, are excluded from the static blockers. The browser protocol stays at v1. Rust checks the office id, format, shared app version, geometry and browser map, then compares the layout kind and all three counters against PostgreSQL before admitting or returning anyone. Unavailable or stale geometry prevents admission. Only the browser map is sent to participants.
 
-An internal map notification schedules one export per office. Requests arriving during that read share a follow-up read. The same refresh runs on a counter mismatch during an access check. Workers prepare the map, collision indices, prop patch and any required relocations. The actor verifies occupancy, access and vehicle poses before swapping the prepared state. A failed, stale or incomplete export preserves the previous map and schedules a retry. Membership rechecks continue if the exporter is unavailable. Navigation changes retire the old walk grid and searches. Decoration edits preserve the active grid. The room keeps a separate broadcast revision for full maps, HTTP revision notices and exact props patches. Patches of up to 16 KiB go to both types of reader. Larger patches go only to readers using the office line. A reader can request a full map to recover a gap.
+An internal map notification schedules one export per office. Requests arriving during that read share a follow-up read. The same refresh runs on a counter mismatch during an access check. Workers prepare the map, collision indices, prop patch and any required relocations. The actor verifies occupancy, access and vehicle poses before swapping the prepared state. If only the relocation plan is stale, the actor sends a fresh pose and access snapshot to a worker, reusing the verified export. It tries this twice, then plans and applies in the same turn, logging the duration in `office.map.inline-plan`. Each plan has a two-second limit. The HTTP refresh allows 12 seconds for the read, planning and commit. A failed, stale or incomplete export preserves the previous map and schedules a retry. Membership rechecks continue if the exporter is unavailable. Navigation changes retire the old walk grid and searches. Decoration edits preserve the active grid. The room keeps a separate broadcast revision for full maps, HTTP revision notices and exact props patches. Patches of up to 16 KiB go to both types of reader. Larger patches go only to readers using the office line. A reader can request a full map to recover a gap.
 
 The API still owns map saves, prop operations, desk transactions and assignment recovery. Rust reads the canonical desk under a shared lock on its layout row. It checks membership, current ownership, position and entry permission before travel. Pending assignments block the affected rooms until media rotation has finished and a committed desk revision or a rollback releases the fence. The barrier survives room disposal. Only changed owners get the assignment notice after map delivery. An editor lock belongs to one session. Demotion, replacement and departure release it.
 
@@ -223,7 +223,11 @@ Conversation groups and their LiveKit audiences come from the same typed office 
 
 Room locks never change player frames. Observers see detail within 100 m and keep it out to 100.5 m. Everyone receives the same one-second markers, seat and mount identifiers and media activity flags. The internal people endpoint includes standing occupants of locked rooms. It excludes seated people, drivers, ghosts and away players from floor positions.
 
-The actor batches up to 16 social actions per access read with a 256-action queue and a five-second deadline. A storage task checks persisted versions and owners before reading membership. Replaced lines, superseded navigation and concurrent revocations invalidate pending actions. The media endpoints check current membership and the actor's conversation binding before releasing a signed token. Meeting tokens last 300 seconds. Proximity, private, connection check and empty spotlight listener tokens last 60 seconds. LiveKit server requests share 16 permits with a two-second deadline. Room retirement closes sockets immediately while cleanup drains. Audience checks repeat every three seconds. Membership changes also trigger repeated removal checks for 30 seconds. Readiness reports voice separately from database health.
+The actor batches up to 16 social actions per access read with a 256-action queue and a five-second deadline. A storage task checks persisted versions and owners before reading membership. Replaced lines, superseded navigation and concurrent revocations invalidate pending actions. The media endpoints check current membership and the actor's conversation binding before releasing a signed token. Meeting tokens last 300 seconds. Proximity, private, connection check and spotlight listener and publisher tokens last 60 seconds. LiveKit server requests share 16 permits with a two-second deadline. Room retirement closes sockets immediately while cleanup drains. Audience checks repeat every three seconds. Membership changes also trigger repeated removal checks for 30 seconds. Readiness reports voice separately from database health.
+
+The Rust actor runs bounded chat, profile and spotlight jobs alongside simulation. Availability saves and admission reads are ordered by username. A completed save publishes to the original live line and its office, and expiry clears the custom message while preserving availability. Switching away from `toilet` cancels a restroom search or walk. Chat uses the same PostgreSQL rows as the Node API. History, threads, read marks and activity stay in the API. Nearby chat uses the current admitted voice audience. A DM reaches the sender and recipient only. Replies to a replaced sender cannot reach its successor.
+
+The public spotlight image holds the epoch and publisher names. Consent requests go only to their two parties. Token issuance checks membership, the active session and publisher consent again after signing. Rotation moves listeners to a new room. Removal uses the shared LiveKit concurrency limit with two bounded attempts. The browser and API still use the same protocol, cookie and service boundary. See the [slice 6 comparison](#rust-slice-6-comparison) for the event, route and metrics inventory.
 
 Rust travel uses the private map export's voice radii and restroom rectangles. The room owns each person's destination, follow relationship, movement and horse state. A process-wide pool of two workers caches a static walk grid for each mover radius and runs `office-rules` searches. It rotates offices, giving three turns to journeys for each follow turn. At most 512 jobs wait globally and 256 per office. Each session can have one outstanding job and shares a 500 ms search interval across commands. Grid preparation has a 30 s budget and a search has 2 s. Cancellation removes queued jobs and signals running work. An admitted follow retries on the next tick while its own cancelled search finishes. The room accepts routes only for the same request, session and map. If the walker moved during a search or destination adjustment, the room checks the link from the current position and updates the remaining length before choosing speed and mount. On a long first leg it rejoins the segment already checked by the worker, sampling at most 12.8 m at 20 cm intervals. If the leg is too far away, the current walk continues during a fresh search. The room also checks target movement and destination occupancy. A replacement line, disconnect or departure also ends visits and follows targeting that person. A live edit invalidates jobs that use superseded navigation geometry. Shutdown disposes of all pending work.
 
@@ -231,7 +235,7 @@ Each room keeps a separate collision grid for vehicles. Drivers ignore their own
 
 A stationary person can receive a seat offer every 250 ms when the nearest reachable free seat changes. Only an explicit `sit` starts a seat journey. Search and arrival both check occupancy. The person remains at the walkable approach and the renderer uses the seat anchor. A brief drop keeps the seat occupied. Away people release occupancy, but retain their seat reference on return, as in Node. A manual mount remains occupied through drop and away. A parked pose belongs to its last rider until another rider takes it, the holder changes mounts, or the holder leaves. Takeover spawns a fresh avatar after restoring the old holder's vehicle to its map pose. Both servers record `vehicle.enter` and `vehicle.leave` with the vehicle id in `app_office_activity.location_name`. Driving and parking leave the saved map and props unchanged.
 
-The directory rejects excess requests beyond 512 pending. Each office rejects excess controls beyond 256 and closes the sender on overflow of 2,048 pending inputs. During play its 256-entry activity queue drops excess records and logs the failure. On disposal the room closes all lines, waits for space for the final leaves and drains its writer. The directory tracks retiring rooms until they finish. Process shutdown shares one five-second deadline across HTTP, sockets and all rooms. Each socket permits 256 queued frames and 4 MiB plus 64 KiB in total. Overflow, a stalled write or two missed pongs end that line. The event table in `rust/office-server/src/world/events.rs` identifies every deferred event. Events marked `later` consume the normal message budget without gameplay effects. The retired `rollingChair` action keeps its field false.
+The directory rejects excess requests beyond 512 pending. Each office rejects excess controls beyond 256 and closes the sender on overflow of 2,048 pending inputs. During play its 256-entry activity queue drops excess records and logs the failure. On disposal the room closes all lines, waits for space for the final leaves and drains its writer. The directory tracks retiring rooms until they finish. Process shutdown shares one five-second deadline across HTTP, sockets and all rooms. Each socket permits 256 queued frames and 4 MiB plus 64 KiB in total. Overflow, a stalled write or two missed pongs end that line. The event table in `rust/office-server/src/world/events.rs` covers all 45 client events. A test compares it with the shared validators. The retired `rollingChair` action keeps its field false.
 
 `offices/personSignals.ts` handles the room messages `gesture` and `thing`. Each takes a catalog ID in `{ id }`, or an empty ID to stop or put the item down. Shared validators check both catalogs. The room limits requests per person and writes `gestureId`, `gestureStartedAtMs` and `handThingId` on the sender’s player. The server time distinguishes a repeated gesture from the previous one. These fields last only for the room session. Online players may switch directly between dancing and gestures. Walking ends a looping gesture, and clearing an item or gesture works even immediately after choosing it.
 
@@ -526,7 +530,7 @@ networks remain production work. Each phase leaves the game playable.
 5. Slices 1 through 3 of `rust/office-server` are accepted. They cover the v1 codec, admission, takeover, drop
    and return, presence, spatial interest, manual movement, sprint, jump, ghost mode, zone membership, journeys,
    cancellation and following. The API supplies finished maps. Place travel rides a horse, visits ride from 12 m
-   and restroom journeys walk. Restrooms require a saved `toilet` status on join or return.
+   and restroom journeys walk. Restrooms require a current `toilet` status, including changes made during play.
    Slice 3 implements seat offers, sitting, standing, journeys to seats and manual vehicles. A place click
    still picks nearby floor or returns a refusal. A driver can travel to a place or a person and will park to use a
    narrower route, sit or visit a restroom. A person on foot can follow a driver. Starting a follow while driving
@@ -534,12 +538,15 @@ networks remain production work. Each phase leaves the game playable.
    Slice 4 implements conversations, discovery and approach, invitations, recording consent, private access,
    locked-room movement and the realtime media endpoints locally. Player detail remains distance-based.
    Active sessions read conversation and invitation snapshots, report media activity and handle recording
-   consent directly in the room. Access changes and token grants still check storage. The empty spotlight permits listening.
+   consent directly in the room. Access changes and token grants still check storage.
    Slice 5 implements desk travel, edit locks, desk-assignment barriers and live map replacement. A save keeps
    the room open. The actor reconciles seats, vehicles, journeys, conversations and room access, then delivers the
    appropriate map revision or patch. The API and Node realtime defaults are unchanged.
+   Slice 6 implements the remaining v1 events, persistent chat and availability, signals, bookings, spotlight
+   and operations metrics. Live map replacement retries stale relocation plans against the same verified export.
+   The [slice 6 comparison](#rust-slice-6-comparison) lists the coverage and local verification limits.
    `pnpm --filter @gammyverse/shared rules:corpus` generates the reference movement, terrain, search, vehicle, desk route, map change,
-   proximity, private access, meeting, recording and LiveKit claim answers. The route corpus specifies exact checks and the coordinate tolerance.
+   proximity, private access, meeting, recording, chat, signals, shots, spotlight, metrics and LiveKit claim answers. The route corpus specifies exact checks and the coordinate tolerance.
    For release timings with workspace Node packages installed, run
    `cargo test --release -p office-server room_ticks -- --ignored --test-threads=1 --nocapture` from `rust/`.
    The walking and conversation checks sample 500 ticks each. The village checks sample 100 ticks with 140 journeys, 140 followers
@@ -586,15 +593,104 @@ networks remain production work. Each phase leaves the game playable.
    `pnpm --filter @gammyverse/server exec tsx --test --test-name-pattern='^rust:' src/offices/contract/office.test.ts`
    with loopback and an isolated PostgreSQL role allowed to create databases via `PG*` or `GAMVERSE_TEST_DATABASE_URL`.
    The fixture creates and removes a unique database, initializes it with the existing Node code, serves the real map
-   exporter and runs the binary. Of 71 Rust cases, 67 are enabled. Four named skips cover chat and transport
-   compatibility. The 32 enabled slice 3 cases passed against PostgreSQL. Slices 4 and 5 still need a live run,
-   including LiveKit and two browsers. Later slices cover chat, bookings, signals and spotlight publishing.
+   exporter and runs the binary. Of 86 Rust cases, 84 are enabled. The other two require Colyseus, for an
+   unknown opcode and a mixed-transport room. The 32 slice 3 cases previously passed against PostgreSQL.
+   Slices 4 through 6 still need a live run, including LiveKit and two browsers.
 6. Both servers get the same recorded input and must give the same result. Then the 140-person check, then one office at a time,
    with the way back tried before the first one.
 
 The owner chose to start phase 5 before the first production release and before reaching the proposed performance
 thresholds. Node and Colyseus remain the reference and default. This decision starts implementation only. Rollout
 still requires live contract checks, replay, load measurements and a tested way back.
+
+#### Rust slice 6 comparison
+
+The inventories below compare the TypeScript registrations with the Rust implementation. They describe source and fixture coverage. Live database, media and browser verification is still required.
+
+**Office messages.** The 45 entries in `world/events.rs` match `CLIENT_EVENT_VALIDATORS`. The first column includes the handlers registered through helpers by `OfficeRoom.ts`. The last column covers all 52 server events, including messages produced by admission, timers and internal controls.
+
+| Node inputs or source | Rust owner under `rust/office-server/src` | Result in v1 |
+| --- | --- | --- |
+| Join, return and role checks | `room/delivery.rs`, `room.rs`, `actor.rs` | Full player image, `server-version`, `office-role` |
+| `input`, `ghost-mode`, `jump` | `world/events.rs`, `world/simulation.rs` | Server movement, `ghost-mode-status`, `ghost-mode-hint`, `player-jump` |
+| `auto-move`, `auto-move-to-player`, `auto-move-to-restroom`, `auto-move-cancel`, `return-to-desk` | `world/journeys.rs`, `actor/desks.rs` | `auto-move-status`, `moved-aside`, cancellation on live restroom status change |
+| `sit`, `stand`, `rollingChair` | `world/seating.rs`, `world/events.rs` | `seat-offer`, seat state, retired chair remains false |
+| `vehicle`, `vehicle-interact` | `world/vehicles.rs` | `vehicle-exited`, `vehicle-interact-status`, mount and vehicle state |
+| `follow-player`, `follow-stop`, `follow-cancel` | `world/following.rs` | `follow-status`, `follow-alert`, `follow-ended` |
+| `request-office-map`, map delivery, `map-edit-lock` | `room/delivery.rs`, `actor/refresh.rs`, `actor/desks.rs` | `office-map`, `map-revision`, `props-changed`, `map-edit-lock`, `map-edit-lock-result` |
+| `request-spatial-state`, `media-activity`, room projections | `room/delivery.rs`, `world/conversations/publish.rs` | `signal-time`, `proximity`, `proximity-group`, `meeting-zone`, `private-zone`, `media-zone`, `room-presence`, current locks, editor and spotlight |
+| `conversation-snapshot-request`, `public-conversations-request`, `approach-conversation` | `world/conversations`, `actor/social.rs` | `conversation-snapshot`, `public-conversations`, `approach-conversation-result` |
+| `meet-create`, `meet-action`, `meet-sync` | `world/meet`, `actor/social.rs` | `meet-offers`, `meet-error`, `meet-notice` |
+| `private-zone-access-request`, `private-zone-command`, `zone-lock` | `world/private_access.rs`, `world/private_rooms.rs` | `private-zone-access`, `private-zone-result`, `zone-locks` |
+| `meeting-recording-control` | `world/meet/recording.rs` | `meeting-recording-consent-request`, `meeting-recording-state` |
+| `chat` | `actor/chat.rs`, `world/chat.rs` | `chat-message`, `chat-error`, nearby audience and persistent office or DM delivery |
+| `reaction`, `hand-raise`, `dance`, `gesture`, `thing` | `world/signals.rs`, `world/fields.rs` | `reaction`, hand lifetime, dance, gesture time and held item |
+| `character`, `nickname`, `pet`, `weapon-equip` | `actor/signals.rs`, `world/signals.rs` | Owned custom model or preset, account name, pet and weapon in player patches |
+| `blaster-shot`, `wave` | `world/signals.rs`, `world/notices.rs` | `blaster-shot`, `blaster-hit`, `wave-status`, `wave-notification` |
+| `user-status` | `actor/signals.rs`, `world/availability.rs` | `user-status`, `user-status-error`, correlated save and expiry |
+| `spotlight`, `spotlight-sync` | `actor/spotlight.rs`, `world/spotlight.rs`, `world/projection.rs` | `spotlight-state`, `spotlight-requests`, `spotlight-error`, epoch and publisher patches |
+| Internal notifications | `actor.rs`, `http/maps.rs`, `actor/refresh.rs` | `booking-notices`, `platform-features`, `desk-zone-updated`, `office-desks-changed` |
+
+**Realtime HTTP.** All 22 paths registered in `entrypoints/realtime.ts` have handlers. `http.rs` handles health, internal authorization and routing, `http/maps.rs` handles map controls, and `media/endpoints.rs` handles media POSTs. The separate `/office-socket` WebSocket upgrade serves v1. Colyseus transport stays in Node.
+
+| Method and path | Rust behavior |
+| --- | --- |
+| POST `/internal/offices/desk-assignment` | Prepare, status, rollback and recovery with the desk barrier |
+| POST `/internal/offices/close` | Close office sessions and retire the room |
+| POST `/internal/members/kick-account` | Kick the account across offices and return `kickedClientCount` |
+| GET `/internal/operations/metrics` | Service credential required, no-store, runtime v4 below |
+| POST `/internal/offices/map` | Refresh the export, reconcile occupants and deliver the revision or patch |
+| POST `/internal/offices/people` | Names and standing positions, including standing occupants of locked rooms |
+| POST `/internal/platform/features` | Broadcast map and prop editing switches |
+| POST `/internal/offices/desk-zone` | Update the legacy desk label and owner |
+| POST `/internal/members/recheck` | Read current access, update roles or revoke |
+| POST `/internal/members/kick` | Same membership recheck as Node |
+| POST `/internal/members/bookings` | Notify the named account in one office or all offices |
+| GET `/media/office-protocol/:officeId` | Return the configured protocol preference |
+| GET `/media/office-map/:officeId` | Check the session binding and return the browser map. Identity encoding only because Cargo.lock has no compression crate |
+| POST `/media/spotlight-token` | Check member, identity, epoch and consent before returning listener or publisher claims |
+| POST `/media/meeting-token` | Check meeting membership and current media generation |
+| POST `/media/private-token` | Check private-room admission and current generation |
+| POST `/media/proximity-token` | Check the active proximity group |
+| POST `/media/moderate` | Check moderation authority and conversation binding |
+| POST `/media/check` | Issue connection test tickets and report voice availability |
+| POST `/media/problem` | Validate the client report and record diagnostics |
+| GET `/health/live` | Return service liveness |
+| GET `/health/ready` | Check stopping state and database readiness, report voice separately |
+
+**Operations fields.** The TypeScript fixture in `tests/operations.json` checks empty, capacity-limited and expired windows. The HTTP test checks credentials, outer fields and voice. Native process readings and scheduler delays are runtime-specific.
+
+| Object | Fields in both processes | Rust measurement |
+| --- | --- | --- |
+| Response | `ready`, `activeRoomCount`, `activeParticipantCount`, `recentErrorCount`, `voice`, `runtime` | Database readiness, directory rooms, connected lines, 15 one-minute error buckets |
+| `voice` | `answers`, `silentSinceMs` | LiveKit monitor, nullable before observation |
+| `runtime` | `instrumentationVersion`, `processStartedAtIso`, `tick`, `replication`, `eventLoop`, `rssBytes`, `cpuUsageMicros`, `counters`, `unavailable` | Version 4, UTC timestamp, resident bytes and sections below |
+| `runtime.tick` | `count`, `occupiedCount`, `windowMs`, `lateCount`, `duration`, `startGap`, `estimatedMissedIntervals`, `expectedIntervalMs`, `sampleCapacity` | Count all turns, sample occupied ones, 10 s window, gaps above 75 ms late, 50 ms interval, 4,096 samples |
+| `runtime.replication` | `patchCycleCount`, `patchCycleDurationMs`, `applicationFrameBytes`, `frames`, `statePatchBytes`, `statePatchFrames`, `stateSnapshotBytes`, `stateSnapshotFrames` | Projection and enqueue duration, outbound application frames by kind |
+| `duration`, `startGap`, `patchCycleDurationMs` | `sampleCount`, `p50Ms`, `p95Ms`, `p99Ms`, `maxMs` | Nearest rank, null values for an empty window |
+| `runtime.eventLoop` | `p50Ms`, `p95Ms`, `p99Ms`, `maxMs`, `sampleWindowMs`, `resolutionMs` | Null until the first five-second sample. Tokio timer wakes at 10 ms resolution replace the Node event-loop histogram |
+| `runtime.cpuUsageMicros` | `user`, `system` | Cumulative native process times. Linux uses procfs, macOS uses ps. CPU and RSS are null if process accounting is unavailable |
+| `runtime.counters` | `mapParses`, `mapApplies`, `mapPropsPatches`, `vehicleWorldRebuilds`, `vehicleCollisionUpdates`, `seatCandidates`, `proximityPairChecks`, `proximityPossiblePairs`, `stationaryTickSkips`, `emptyRoomTickSkips` | Cumulative counts at corresponding Rust operations. Different collision and search implementations can do different amounts of work |
+| `runtime.unavailable` | `routeQueueDepth`, `routeSearchDurationMs`, `networkBytes` | Explicit nulls as in Node |
+
+Structured records carry `timestamp`, `level`, `service`, `event` and the relevant room, session, map or traffic fields. Error records use a safe Rust call site for `error.stack` and fixed labels for `error.name` and `error.message` to avoid exposing database answers, credentials or message bodies.
+
+**Local release measurements.** Values are mean / p99 milliseconds from runs on the same machine before and after slice 6. Times include the room's projection and queues. The additional social load uses completed storage results, seven avatar changes per turn, reactions, shots, status and name updates, alternating office and direct messages, and repeated spotlight consent and stop. The test checks delivery counts over 500 ticks. There was no equivalent social workload in slice 5.
+
+| Workload | Before | After |
+| --- | --- | --- |
+| 140 walking | 1.016 / 1.310 | 1.048 / 1.472 |
+| 140 journeys | 1.455 / 2.524 | 1.603 / 2.772 |
+| 140 followers + 10 leaders | 1.383 / 1.788 | 1.427 / 1.922 |
+| 100 journeys + 40 drivers | 1.445 / 2.227 | 1.556 / 2.438 |
+| 70 in locked meetings + 70 walking | 0.393 / 0.688 | 0.385 / 0.735 |
+| 140 desk journeys with ten saves | 1.672 / 2.936 | 1.704 / 2.787 |
+| Map preparation on the worker | 27.023 / 34.130 | 26.800 / 30.774 |
+| Map apply | 0.717 / 0.992 | 0.751 / 1.464 |
+| 140 people with social traffic, room tick | — | 0.865 / 1.163 |
+| Same workload, commands and delivery measured separately | — | 0.519 / 0.908 |
+
+The single no-space run for 140 people took 60.162 ms to plan and 0.426 ms to apply before, then 60.868 ms and 0.185 ms after. The exceptional inline replan can exceed one 50 ms turn. Monitor `office.map.inline-plan` during busy edits. Review concurrent Node and Rust writes, consent removal during token issuance, and two-browser reconnect and privacy checks before rollout.
 
 ### Media and meetings
 - Virtual meeting performance: phase 1 is in place; measured acceptance against the budgets is pending.

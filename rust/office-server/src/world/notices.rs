@@ -11,6 +11,9 @@ pub(super) enum JourneyStatus {
     Refused(&'static str),
 }
 pub(super) enum Notice {
+    Wave { sender: String, username: String, name: String },
+    Shot(std::sync::Arc<super::signals::Shot>),
+    Hit(String),
     Journey { aim: &'static str, request_id: Option<String>, name: Option<String>, status: JourneyStatus },
     DeskCancelled(Option<String>),
     Follow { status: &'static str, target: String, name: Option<String> },
@@ -28,11 +31,15 @@ pub(super) enum Notice {
     GhostHint,
     Meet(super::meet::MeetNotice),
     Talk(super::conversations::TalkNotice),
+    Spotlight(super::spotlight::SpotlightNotice),
 }
 
 impl Notice {
     pub fn frame(self, map: &FinishedMap) -> Value {
         match self {
+            Self::Wave { sender, username, name } => event("wave-notification", json!({"senderSessionId":sender,"senderUsername":username,"senderName":name})),
+            Self::Shot(shot) => shot.frame(),
+            Self::Hit(name) => event("blaster-hit", json!({"shooterName":name})),
             Self::Journey { aim, request_id, name, status } => {
                 let mut payload = match status {
                     JourneyStatus::Started(at, seq) => json!({"status":"started","lastMoveSeq":seq,"destination":{"x":at.x,"z":at.z}}),
@@ -74,6 +81,7 @@ impl Notice {
             Self::Exited => event("vehicle-exited", json!({})),
             Self::Meet(notice) => notice.frame(),
             Self::Talk(notice) => notice.frame(),
+            Self::Spotlight(notice) => notice.frame(),
             Self::GhostHint => event("ghost-mode-hint", json!({})),
             Self::ZoneLocks(zones) => event("zone-locks", json!({"zoneIds":zones})),
             Self::PrivateSnapshot(snapshot) => event("private-zone-access", serde_json::to_value(snapshot).unwrap_or(Value::Null)),
@@ -113,5 +121,40 @@ impl World {
     }
     pub fn take_directed(&mut self) -> Vec<(String, Value)> {
         std::mem::take(&mut self.directed).into_iter().map(|(id, notice)| (id, notice.frame(&self.map))).collect()
+    }
+}
+
+pub(super) enum Broadcast {
+    Jump(String),
+    Reaction { id: String, emoji: String },
+    Ghost { id: String, enabled: bool },
+    Spotlight(std::sync::Arc<super::spotlight::SpotlightImage>),
+    Availability { id: String, profile: super::Availability, request: Option<String> },
+}
+impl Broadcast {
+    fn frame(self) -> Value {
+        match self {
+            Self::Jump(id) => event("player-jump", json!({"sessionId":id})),
+            Self::Ghost { id, enabled } => event("ghost-mode-status", json!({"sessionId":id,"enabled":enabled})),
+            Self::Reaction { id, emoji } => event("reaction", json!({"sessionId":id,"emoji":emoji})),
+            Self::Spotlight(image) => image.frame(),
+            Self::Availability { id, profile, request } => {
+                let mut payload = json!({"sessionId":id,"status":profile.status,"customStatus":profile.custom});
+                if let Some(request) = request {
+                    payload["requestId"] = request.into();
+                }
+                event("user-status", payload)
+            }
+        }
+    }
+}
+impl World {
+    pub(super) fn queue_broadcast(&mut self, frame: Broadcast) {
+        if self.broadcasts.len() < 1024 {
+            self.broadcasts.push(frame);
+        }
+    }
+    pub fn take_broadcasts(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.broadcasts).into_iter().map(Broadcast::frame).collect()
     }
 }

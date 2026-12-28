@@ -15,14 +15,14 @@ fn allowed(p: &Person, detailed: bool) -> Value {
     let mut fields = json!({
         "markerX":f64::from(p.marker.x),"markerZ":f64::from(p.marker.z),"markerRotation":f64::from(p.marker.rotation),
         "hasDetailedPosition":detailed,"worldVersion":p.world_version,"displayName":profile.display_name,"username":profile.username,
-        "characterId":profile.character_id,"petId":"","vehicleId":p.mount.vehicle.as_deref().unwrap_or_default(),
+        "characterId":profile.character_id,"petId":p.signals.pet,"vehicleId":p.mount.vehicle.as_deref().unwrap_or_default(),
         "vehicleMode": if p.mount.vehicle.is_some() {"manual"} else {""}, "vehiclePropId":p.mount.prop.as_deref().unwrap_or_default(),
         "sittingPropId":p.sitting.as_deref().unwrap_or_default(),
-        "dancing":false,"handRaised":false,"weaponId":"","status":profile.status,"presence":p.presence,
+        "dancing":p.signals.dancing,"handRaised":p.signals.hand_raised,"weaponId":p.signals.weapon,"status":profile.status,"presence":p.presence,
         "microphoneEnabled":p.media[0],"cameraEnabled":p.media[1],"screenShareEnabled":p.media[2],"isMaintainer":profile.is_maintainer,
         "customStatusText":profile.custom_status_text,"customStatusEmoji":profile.custom_status_emoji,
-        "customStatusExpiresAtMs":profile.custom_status_expires_at_ms,"rollingChair":false,"gestureId":"",
-        "gestureStartedAtMs":0.0,"handThingId":"","ridingHorse":p.riding_horse
+        "customStatusExpiresAtMs":profile.custom_status_expires_at_ms,"rollingChair":false,"gestureId":p.signals.gesture,
+        "gestureStartedAtMs":p.signals.gesture_started_ms,"handThingId":p.signals.thing,"ridingHorse":p.riding_horse
     });
     if detailed {
         fields["x"] = json!(f64::from(p.position.x as f32));
@@ -117,7 +117,23 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
     for step in 1..=250 {
         let now = step * 50;
         let id = clients.keys().nth(rng.random_range(0..clients.len())).unwrap().clone();
-        match rng.random_range(0..12) {
+        match rng.random_range(0..17) {
+            12 => {
+                w.event(&id, "pet", &json!("animal-cat"), now);
+            }
+            13 => {
+                w.event(&id, "weapon-equip", &json!("weapon-bow"), now);
+            }
+            14 => {
+                w.event(&id, "hand-raise", &json!({"raised":step%2==0}), now);
+            }
+            15 => {
+                w.event(&id, "gesture", &json!({"id":"wave"}), now);
+                w.event(&id, "thing", &json!({"id":"coffee"}), now);
+            }
+            16 => {
+                w.event(&id, "dance", &json!({"toggle":true}), now);
+            }
             11 => {
                 w.people.get_mut(&id).unwrap().world_version = rng.random();
             }

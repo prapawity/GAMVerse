@@ -176,6 +176,34 @@
     "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6ZmFsc2UsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOltdLCJjYW5TdWJzY3JpYmUiOnRydWUsInJvb20iOiJvZmZpY2Utb2ZmaWNlLXNwb3RsaWdodC1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJyb29tSm9pbiI6dHJ1ZX19.7Vnb-shE3p4sPnoauSPuNqmW7qb0MzTUKaWFIgmQtXY"
   },
   {
+    "kind": "spotlight",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-spotlight-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": true,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-spotlight-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": true,
+        "canPublishSources": [
+          "microphone",
+          "camera",
+          "screen_share",
+          "screen_share_audio"
+        ],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6dHJ1ZSwiY2FuUHVibGlzaERhdGEiOmZhbHNlLCJjYW5QdWJsaXNoU291cmNlcyI6WyJtaWNyb3Bob25lIiwiY2FtZXJhIiwic2NyZWVuX3NoYXJlIiwic2NyZWVuX3NoYXJlX2F1ZGlvIl0sImNhblN1YnNjcmliZSI6dHJ1ZSwicm9vbSI6Im9mZmljZS1vZmZpY2Utc3BvdGxpZ2h0LWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsInJvb21Kb2luIjp0cnVlfX0.eKT8fE-4RjhIhZhdSurBdd0Iw316R8V-3pSf2RaX9_g"
+  },
+  {
     "kind": "check",
     "identity": "speak",
     "room": "check-fixture",

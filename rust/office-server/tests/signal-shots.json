@@ -1,0 +1,421 @@
+[
+  {
+    "name": "blaster torso",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 2,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "blaster-a",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 300
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "bow torso",
+    "weapon": "weapon-bow",
+    "targetX": 1,
+    "endX": 2,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "weapon-bow",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 300
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "blade torso",
+    "weapon": "weapon-wado",
+    "targetX": 1,
+    "endX": 2,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "weapon-wado",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 300
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "staff torso",
+    "weapon": "weapon-staff",
+    "targetX": 1,
+    "endX": 2,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "weapon-staff",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 300
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "ray misses",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 2,
+    "endZ": 4,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 304
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "blaster-a",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 304
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "wrong zone",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 2,
+    "zone": "other",
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "blaster-a",
+          "start": {
+            "x": 300,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 1,
+            "z": 300
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "excessive range",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 11,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 311,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": []
+  },
+  {
+    "name": "excessive muzzle offset",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 10,
+    "startX": 5,
+    "payload": {
+      "start": {
+        "x": 305,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 310,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": []
+  },
+  {
+    "name": "vertical miss",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 2,
+    "height": 6,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 6,
+        "z": 300
+      },
+      "end": {
+        "x": 302,
+        "y": 6,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "blaster-a",
+          "start": {
+            "x": 300,
+            "y": 6,
+            "z": 300
+          },
+          "end": {
+            "x": 302,
+            "y": 6,
+            "z": 300
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "muzzle extends the reach",
+    "weapon": "blaster-a",
+    "targetX": 12,
+    "endX": 12,
+    "startX": 3,
+    "payload": {
+      "start": {
+        "x": 303,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 312,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": [
+      {
+        "id": "b",
+        "event": "blaster-shot",
+        "payload": {
+          "shooterSessionId": "a",
+          "weaponId": "blaster-a",
+          "start": {
+            "x": 303,
+            "y": 1,
+            "z": 300
+          },
+          "end": {
+            "x": 312,
+            "y": 1,
+            "z": 300
+          }
+        }
+      },
+      {
+        "id": "b",
+        "event": "blaster-hit",
+        "payload": {
+          "shooterName": "a"
+        }
+      }
+    ]
+  },
+  {
+    "name": "short shot",
+    "weapon": "blaster-a",
+    "targetX": 1,
+    "endX": 0.1,
+    "payload": {
+      "start": {
+        "x": 300,
+        "y": 1,
+        "z": 300
+      },
+      "end": {
+        "x": 300.1,
+        "y": 1,
+        "z": 300
+      },
+      "targetSessionId": "b"
+    },
+    "received": []
+  }
+]

@@ -66,9 +66,9 @@ struct Location {
 }
 
 #[derive(Default)]
-struct Listener {
+pub(super) struct Listener {
     serial: u64,
-    identity: String,
+    pub identity: String,
     peers: Vec<u64>,
     group: Option<String>,
     zone: Option<String>,
@@ -82,9 +82,8 @@ pub(super) struct Conversations {
     pub office: String,
     pub incarnation: String,
     pub epoch_ms: u64,
-    pub spotlight: String,
     serial: u64,
-    listeners: BTreeMap<String, Listener>,
+    pub listeners: BTreeMap<String, Listener>,
     graph: Graph,
     pub epochs: Epochs,
     pub groups: Vec<Conversation>,
@@ -121,7 +120,7 @@ impl TalkNotice {
 }
 impl Conversations {
     pub(super) fn new(office: String, epoch_ms: u64) -> Self {
-        Self { office, epoch_ms, incarnation: Uuid::new_v4().to_string(), spotlight: super::proximity::new_key(), ..Default::default() }
+        Self { office, epoch_ms, incarnation: Uuid::new_v4().to_string(), ..Default::default() }
     }
 }
 impl World {
@@ -302,14 +301,5 @@ fn continue_groups(groups: &mut [Conversation], previous: &[Conversation]) {
     }
     for g in groups.iter_mut().filter(|g| g.id.is_empty()) {
         g.id = Uuid::new_v4().to_string();
-    }
-}
-
-impl World {
-    pub fn spotlight_listener(&mut self, id: &str) -> Option<(String, String, String)> {
-        let username = self.target(id)?.profile.username.clone();
-        let identity = self.talk.listeners.get(id)?.identity.clone();
-        self.talk.epochs.listening.insert(id.into(), identity.clone());
-        Some((username, identity, self.talk.spotlight.clone()))
     }
 }

@@ -1,6 +1,7 @@
 import type { Position } from "@gammyverse/shared";
 
 export type Person = Position & {
+  displayName: string; characterId: string; petId: string; weaponId: string; dancing: boolean; handRaised: boolean; gestureId: string; gestureStartedAtMs: number; handThingId: string; status: string; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number;
   username: string; presence: string; rotation: number; lastMoveSeq: number; worldVersion: number;
   hasDetailedPosition: boolean; markerX: number; markerZ: number;
   sittingPropId: string; vehicleId: string; vehicleMode: string; vehiclePropId: string;
@@ -23,7 +24,9 @@ export type OfficeLine = "colyseus" | "office-v1" | "rust";
 export type JoinTestOptions = { line?: OfficeLine; origin?: string; noCookie?: boolean; mapByHttp?: true };
 export interface Office {
   join(name: string, position?: Position, comeback?: boolean, options?: JoinTestOptions): Promise<Connection>;
+  notifyBookings(username: string, allOffices?: boolean): Promise<void>;
   removeMember(name: string): Promise<void>;
+  setNickname(name: string, nickname: string): Promise<void>;
   setRole(name: string, role: "admin" | "user"): Promise<void>;
   media(path: string, identity: string, body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
   addWall(): Promise<void>;

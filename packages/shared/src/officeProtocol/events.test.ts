@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { CLIENT_EVENT_VALIDATORS, SERVER_EVENT_VALIDATORS, isClientEvent, isServerEvent } from "./events.js";
 import { clientEventExamples, serverEventExamples } from "./events.examples.js";
+import { decodeClientFrame, encodeClientFrame } from "./frames.js";
 
 for (const [direction, catalog, examples, validate] of [
   ["client", CLIENT_EVENT_VALIDATORS, clientEventExamples, isClientEvent],
@@ -35,6 +36,18 @@ test("movement validation rejects impossible numbers, wrong option types and coo
   assert.equal(isClientEvent("input", { x: 0, z: 0, moveSeq: 2 ** 32 - 1 }), true);
 });
 
+test("auto-move preserves optional double-click intent through version 1", () => {
+  for (const doubleClick of [undefined, false, true]) {
+    const payload = { x: 1, z: 2, requestId: "request_1", ...(doubleClick === undefined ? {} : { doubleClick }) };
+    const frame = { type: "event" as const, event: "auto-move", payload };
+    assert.deepEqual(decodeClientFrame(encodeClientFrame(frame)), frame);
+  }
+  for (const doubleClick of [null, 0, "true", {}, []]) {
+    assert.equal(isClientEvent("auto-move", { x: 1, z: 2, doubleClick }), false);
+  }
+  assert.equal(isClientEvent("auto-move", { x: 1, z: 2, doubleClick: true, sessionToken: "private" }), false);
+});
+
 test("privacy-sensitive event snapshots keep their existing validation", () => {
   assert.equal(isClientEvent("private-zone-command", { ...clientEventExamples["private-zone-command"] as object, expectedRevision: -1 }), false);
   assert.equal(isServerEvent("private-zone-access", { ...serverEventExamples["private-zone-access"] as object, pendingKnocks: [null] }), false);
@@ -42,14 +55,20 @@ test("privacy-sensitive event snapshots keep their existing validation", () => {
   assert.equal(isServerEvent("spotlight-requests", { incoming: [], outgoing: [{ id: "r", fromUsername: "alice", targetUsername: "bob", expiresAtMs: Infinity }] }), false);
 });
 
-test("every literal room registration and delivery has an event contract", () => {
-  const directory = fileURLToPath(new URL("../../../server/src/offices/", import.meta.url));
-  const files = readdirSync(directory).filter(name => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+test("every literal client send and room registration or delivery has an event contract", () => {
   const missing = new Set<string>();
-  for (const name of files) {
-    const source = readFileSync(`${directory}/${name}`, "utf8");
-    for (const match of source.matchAll(/\.onMessage\("([^"*]+)"/g)) if (!(match[1]! in CLIENT_EVENT_VALIDATORS)) missing.add(`client ${match[1]}`);
-    for (const match of source.matchAll(/\.(?:broadcast|send)\("([^"*]+)"/g)) if (!(match[1]! in SERVER_EVENT_VALIDATORS)) missing.add(`server ${match[1]}`);
+  for (const area of ["client/src", "server/src/offices"]) {
+    const directory = fileURLToPath(new URL(`../../../${area}/`, import.meta.url));
+    const files = readdirSync(directory, { recursive: true, encoding: "utf8" }).filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name));
+    for (const name of files) {
+      const source = readFileSync(`${directory}/${name}`, "utf8");
+      if (area === "client/src") {
+        for (const match of source.matchAll(/\.send\(\s*["']([^"'*]+)["']/g)) if (!Object.hasOwn(CLIENT_EVENT_VALIDATORS, match[1]!)) missing.add(`client ${match[1]}`);
+      } else {
+        for (const match of source.matchAll(/\.onMessage\(\s*["']([^"'*]+)["']/g)) if (!Object.hasOwn(CLIENT_EVENT_VALIDATORS, match[1]!)) missing.add(`client ${match[1]}`);
+        for (const match of source.matchAll(/\.(?:broadcast|send)\(\s*["']([^"'*]+)["']/g)) if (!Object.hasOwn(SERVER_EVENT_VALIDATORS, match[1]!)) missing.add(`server ${match[1]}`);
+      }
+    }
   }
   assert.deepEqual([...missing].sort(), []);
 });

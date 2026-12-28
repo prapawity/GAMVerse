@@ -66,6 +66,8 @@ export function officeProtocolCorpus() {
     server({ type: "refused", code, message: messages[reason]! }, reason);
   }
   for (const [event, payload] of Object.entries(clientEventExamples)) client({ type: "event", event, payload }, event);
+  client({ type: "event", event: "auto-move", payload: { x: 1, z: 2, doubleClick: false, requestId: "request_1" } }, "auto-move single click");
+  client({ type: "event", event: "auto-move", payload: { x: 1, z: 2 } }, "auto-move legacy");
   for (const [event, payload] of Object.entries(serverEventExamples)) server({ type: "event", event, payload }, event);
   const json = (s: string) => Uint8Array.of(OFFICE_PROTOCOL_VERSION, OFFICE_KIND.json, ...new TextEncoder().encode(s));
   const wrongVersion = encodeClientFrame({ type: "ping" });
@@ -79,6 +81,7 @@ export function officeProtocolCorpus() {
   add("client", "infinite movement", infiniteInput, true);
   add("client", "unknown event", json('{"type":"event","event":"invented","payload":null}'), true);
   add("client", "wrong type", json('{"type":"event","event":"auto-move","payload":{"x":"1","z":0}}'), true);
+  add("client", "wrong doubleClick type", json('{"type":"event","event":"auto-move","payload":{"x":1,"z":0,"doubleClick":"true"}}'), true);
   add("client", "nonfinite", json('{"type":"event","event":"auto-move","payload":{"x":1e400,"z":0}}'), true);
   add("client", "wrong direction", encodeServerFrame({ type: "pong" }), true);
   add("server", "bad utf8", Uint8Array.of(OFFICE_PROTOCOL_VERSION, OFFICE_KIND.json, 255), true);

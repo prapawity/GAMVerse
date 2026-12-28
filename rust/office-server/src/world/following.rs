@@ -4,7 +4,7 @@ use super::{
     INPUT_TIMEOUT_MS, Person, World,
     notices::Notice,
     progress::{Step, Walk, distance},
-    searches::{Answer, Pending, Request},
+    searches::{Answer, Pending, Request, SubmitError},
     travel::Travel,
 };
 use office_rules::{Position, routes::Goal};
@@ -21,6 +21,7 @@ pub(super) struct Follow {
     established: bool,
     next_repath: u64,
     last_target: Position,
+    waiting_for_worker: bool,
     pending: Option<Approach>,
     walk: Option<Walk>,
 }
@@ -68,7 +69,15 @@ impl World {
             self.tell(id, Notice::Follow { status: "unavailable", target: other.into(), name: None });
             return;
         };
-        let mut follow = Follow { target: other.to_owned(), established: false, next_repath: now, last_target: target.position, pending: None, walk: None };
+        let mut follow = Follow {
+            target: other.to_owned(),
+            established: false,
+            next_repath: now,
+            last_target: target.position,
+            waiting_for_worker: false,
+            pending: None,
+            walk: None,
+        };
         let target_name = name(target);
         self.stop_travel(id, true);
         let p = self.people.get_mut(id).unwrap();
@@ -115,6 +124,7 @@ impl Follow {
     }
 
     fn repath(&mut self, world: &mut World, id: &str, now: u64) -> bool {
+        self.waiting_for_worker = false;
         let target = world.people[&self.target].position;
         let start = world.people[id].position;
         let at = approach(id, start, target, world.map.radius_m);
@@ -124,8 +134,15 @@ impl Follow {
             return true;
         }
         let request = Request { start, goal: Goal::Place(at), taken: Vec::new(), follow: true, recovery: None, adjust: None };
-        let Some(job) = world.searches.submit(&world.map, id, request) else {
-            return self.unavailable_path(world, id, now);
+        let job = match world.searches.submit(&world.map, id, request) {
+            Ok(job) => job,
+            // This approach already passed admission. Retry it next tick
+            // while the cancelled job still owns this session's worker slot.
+            Err(SubmitError::PreviousJob) => {
+                self.waiting_for_worker = true;
+                return true;
+            }
+            Err(SubmitError::Full) => return self.unavailable_path(world, id, now),
         };
         self.pending = Some(Approach { job, target, speed_mps: world.speed(&self.target, now), started: now });
         true
@@ -151,7 +168,7 @@ impl Follow {
                         self.walk = (!route.points.is_empty()).then(|| Walk::new(route.points));
                         self.accept(world, id, search.target, now);
                     }
-                    Answer::Retry => self.next_repath = now,
+                    Answer::Retry | Answer::Blocked => self.next_repath = now,
                     _ if !self.unavailable_path(world, id, now) => return false,
                     _ => {}
                 }
@@ -171,10 +188,11 @@ impl Follow {
                 Step::Walking => {}
             }
         }
-        if self.pending.is_none()
-            && now >= self.next_repath
-            && (!self.established || distance(target, self.last_target) >= TARGET_DRIFT_M)
-            && world.people.get_mut(id).unwrap().admit_search(now)
+        if self.waiting_for_worker
+            || (self.pending.is_none()
+                && now >= self.next_repath
+                && (!self.established || distance(target, self.last_target) >= TARGET_DRIFT_M)
+                && world.people.get_mut(id).unwrap().admit_search(now))
         {
             return self.repath(world, id, now);
         }

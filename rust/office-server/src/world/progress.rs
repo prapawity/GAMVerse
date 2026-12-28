@@ -14,12 +14,47 @@ const HELD_UP_SHARE: f64 = 0.01;
 const TIME_REST_S: f64 = 1e-6;
 const HELD_UP_TICKS: u8 = 12;
 const SAMPLE_SPACING_M: f64 = 0.2;
+// At most 64 more walkability probes on the room thread, even across a town.
+const MAX_REJOIN_M: f64 = 64. * SAMPLE_SPACING_M;
 
 pub(super) fn distance(a: Position, b: Position) -> f64 {
     hypot(a.x - b.x, a.z - b.z)
 }
 
-// Both the full check and the length calculation run on a search worker.
+pub(super) enum Rejoin {
+    Clear(f64),
+    Blocked,
+    TooFar,
+}
+
+// The worker checks the full route. A walker who moved before delivery only
+// needs a new link to the first point on that same immutable map.
+pub(super) fn rejoin(start: Position, at: Position, points: &mut Vec<Position>, length: f64, rules: &World) -> Rejoin {
+    let Some(&first) = points.first() else { return Rejoin::Clear(0.) };
+    let original = distance(start, first);
+    let mut join = first;
+    if distance(at, first) > MAX_REJOIN_M {
+        // Project onto the checked segment and aim ahead of the walker
+        // using half the remaining budget. Keep the 20 cm sample spacing.
+        if original == 0. {
+            return Rejoin::TooFar;
+        }
+        let (dx, dz) = ((first.x - start.x) / original, (first.z - start.z) / original);
+        let along = ((at.x - start.x) * dx + (at.z - start.z) * dz).clamp(0., original);
+        let nearest = Position { x: start.x + dx * along, z: start.z + dz * along };
+        let ahead = (MAX_REJOIN_M - distance(at, nearest)) / 2.;
+        if ahead < 0. {
+            return Rejoin::TooFar;
+        }
+        join = Position { x: nearest.x + dx * ahead, z: nearest.z + dz * ahead };
+    }
+    let Some(link) = walkable_length(at, &[join], rules, &|| false) else { return Rejoin::Blocked };
+    if join != first {
+        points.insert(0, join);
+    }
+    Rejoin::Clear(length - original + link + distance(join, first))
+}
+
 pub(super) fn walkable_length(mut from: Position, points: &[Position], rules: &World, cancelled: &dyn Fn() -> bool) -> Option<f64> {
     let mut length = 0.;
     for &to in points {

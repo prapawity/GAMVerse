@@ -35,7 +35,7 @@ export const clientEventExamples: Record<string, unknown> = {
   "follow-player": { targetSessionId: sessionId },
   "follow-stop": null,
   "follow-cancel": { followerSessionId: sessionId },
-  "auto-move": { x: 1, z: 2, requestId },
+  "auto-move": { x: 1, z: 2, doubleClick: true, requestId },
   "auto-move-to-player": { targetSessionId: sessionId, requestId },
   sit: { seatId: "seat", requestId },
   "auto-move-to-restroom": { requestId },

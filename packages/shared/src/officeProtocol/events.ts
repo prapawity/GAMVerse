@@ -94,7 +94,7 @@ export const CLIENT_EVENT_VALIDATORS: Readonly<Record<string, Validator>> = {
   "follow-player": exact(["targetSessionId", "requestId"], isValidTargetPlayerInput),
   "follow-stop": empty,
   "follow-cancel": object({ followerSessionId: identifier }),
-  "auto-move": exact(["x", "z", "randomVehicle", "requestId"], isValidAutoMoveInput),
+  "auto-move": exact(["x", "z", "randomVehicle", "doubleClick", "requestId"], isValidAutoMoveInput),
   "auto-move-to-player": exact(["targetSessionId", "requestId"], isValidTargetPlayerInput),
   sit: exact(["seatId", "requestId"], isValidSitInput),
   "auto-move-to-restroom": isValidRestroomInput,

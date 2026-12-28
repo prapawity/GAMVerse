@@ -118,6 +118,20 @@ scenario("travel reaches a chosen place and then stops beside a person", async o
   assert.ok(Math.hypot(beside.x, beside.z - 6) >= 1);
 });
 
+scenario("doubleClick reaches the end of an equal route before ordinary auto-move", async office => {
+  const ordinary = await office.join("ordinary_rider", { x: -18, z: 6 });
+  const fast = await office.join("fast_rider", { x: -18, z: 8 });
+  // Give the ordinary rider a head start. Compare distances on the same room clock.
+  ordinary.send("auto-move", { x: 6, z: 6, requestId: "ordinary" });
+  await untilPerson(fast, "ordinary rider is moving", p => p.x > -18, ordinary.id);
+  const result = await journey(fast, "auto-move", { x: 6, z: 8, doubleClick: true }, "fast");
+  assert.equal(result.status, "arrived");
+  await untilPerson(fast, "double-click rider at the finish", p => Math.abs(p.x - 6) < 0.1);
+  assert.ok(fast.person(ordinary.id)!.x < 0, "ordinary rider still has at least a quarter of the route left");
+  const finish = await ordinary.message<JourneyStatus>("auto-move-status", m => m.requestId === "ordinary" && m.status !== "started");
+  assert.equal(finish.status, "arrived");
+});
+
 scenario("a key press cancels travel and its route cannot resume after the input times out", async office => {
   const walker = await office.join("key_walker", { x: -20, z: 6 });
   const witness = await office.join("key_witness", { x: -20, z: 8 });

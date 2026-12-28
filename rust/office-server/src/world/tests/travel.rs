@@ -111,12 +111,13 @@ fn visit_crosses_corners_and_faces_the_named_person() {
 }
 
 #[test]
-fn stale_start_map_and_cancelled_request_cannot_install_a_route() {
-    for change in ["moved", "map", "cancel", "key", "ghost"] {
+fn old_map_and_cancelled_request_cannot_install_a_route() {
+    for change in ["map", "cancel", "key", "ghost"] {
         let mut w = office();
+        w.searches.manual_worker();
         w.event("a", "auto-move", &json!({"x":-5,"z":6}), 0);
+        let finish = w.searches.start_job().unwrap();
         match change {
-            "moved" => w.people.get_mut("a").unwrap().position.x = -14.,
             "map" => Arc::make_mut(&mut w.map).config_version += 1,
             "cancel" => {
                 w.event("a", "auto-move-cancel", &Value::Null, 1);
@@ -128,12 +129,13 @@ fn stale_start_map_and_cancelled_request_cannot_install_a_route() {
                 w.event("a", "ghost-mode", &json!({"enabled":true}), 1);
             }
         }
+        finish(&mut w.searches);
         let x = w.people["a"].position.x;
         w.tick(50);
         assert_eq!(w.people["a"].position.x, x);
         assert!(!w.people["a"].riding_horse);
         let m = messages(&mut w);
-        if matches!(change, "moved" | "map") {
+        if change == "map" {
             assert!(m.is_empty());
             w.tick(10_000);
             assert_eq!(messages(&mut w)[0].1["payload"]["reason"], "busy");
@@ -142,6 +144,71 @@ fn stale_start_map_and_cancelled_request_cannot_install_a_route() {
             assert!(w.people["a"].travel.is_none());
         }
     }
+}
+
+#[test]
+fn adjusted_visit_uses_remaining_length_for_speed_and_horse_choice() {
+    let mut w = office();
+    w.searches.manual_worker();
+    w.people.get_mut("a").unwrap().position.x = -16.;
+    w.event("a", "auto-move-to-player", &json!({"targetSessionId":"b"}), 0);
+    let finish = w.searches.start_job().unwrap();
+    // Someone else claims the worker's selected spot before it is delivered.
+    join(&mut w, "c", -1.5, 6.);
+    finish(&mut w.searches);
+    w.tick(50);
+    let adjust = w.searches.start_job().expect("concurrent destination needs an adjustment");
+    let at = Position { x: -10., z: 6. };
+    w.people.get_mut("a").unwrap().position = at;
+    adjust(&mut w.searches);
+    w.tick(100);
+    let visitor = &w.people["a"];
+    assert!(!visitor.riding_horse);
+    assert!((super::super::progress::distance(at, visitor.position) - 0.315).abs() < 1e-9);
+    assert!(super::super::progress::distance(visitor.reserved(), w.people["c"].position) >= 0.9);
+    assert_eq!(messages(&mut w)[0].1["payload"]["status"], "started");
+}
+
+#[test]
+fn a_new_link_across_a_wall_stops_a_ride_and_retries_the_search() {
+    let mut w = office();
+    w.searches.manual_worker();
+    w.people.get_mut("a").unwrap().position.x = -16.;
+    w.event("a", "auto-move-to-player", &json!({"targetSessionId":"b"}), 0);
+    w.searches.start_job().unwrap()(&mut w.searches);
+    w.tick(50);
+    assert!(w.people["a"].riding_horse);
+    w.people.get_mut("b").unwrap().position.x = 6.;
+    w.tick(500);
+    let renewal = w.searches.start_job().unwrap();
+    // The original link ran above the wall. The new one cuts across it.
+    let at = Position { x: 1., z: 0. };
+    w.people.get_mut("a").unwrap().position = at;
+    renewal(&mut w.searches);
+    w.tick(550);
+    assert_eq!(w.people["a"].position, at);
+    assert!(!w.people["a"].riding_horse);
+    assert_eq!(w.people["a"].reserved(), at);
+    w.tick(1000);
+    assert!(w.searches.start_job().is_some());
+}
+
+#[test]
+fn a_blocked_follow_link_repaths_without_alerting_or_refusing() {
+    let mut w = office();
+    w.searches.manual_worker();
+    w.people.get_mut("b").unwrap().position.x = 6.;
+    w.event("a", "follow-player", &json!({"targetSessionId":"b"}), 0);
+    assert_eq!(messages(&mut w)[0].1["payload"]["status"], "started");
+    w.people.get_mut("a").unwrap().position = Position { x: 1., z: 0. };
+    w.searches.start_job().unwrap()(&mut w.searches);
+    w.tick(500);
+    assert!(messages(&mut w).is_empty());
+    assert_eq!(w.position("a"), Some((1., 0.)));
+    let repath = w.searches.start_job().expect("retry immediately once admitted");
+    repath(&mut w.searches);
+    w.tick(550);
+    assert_eq!(messages(&mut w)[0].1["event"], "follow-alert");
 }
 
 #[test]
@@ -196,11 +263,16 @@ fn target_departure_ends_visits_and_pending_follows_without_alerting() {
 #[test]
 fn follow_matches_sprint_repaths_and_only_the_target_can_cancel() {
     let mut w = office();
+    w.searches.manual_worker();
     join(&mut w, "c", -8., 8.);
     w.event("a", "follow-player", &json!({"targetSessionId":"b"}), 0);
     assert_eq!(messages(&mut w)[0].1["payload"], json!({"status":"started","targetSessionId":"b","targetName":"b"}));
-    let mut now = 0;
-    assert_eq!(until(&mut w, &mut now, "follow-alert", ""), json!({"followerSessionId":"a","followerName":"a"}));
+    let mut now = TICK_INTERVAL_MS;
+    w.searches.start_job().unwrap()(&mut w.searches);
+    w.tick(now);
+    let alert = messages(&mut w);
+    assert_eq!(alert[0].1["event"], "follow-alert");
+    assert_eq!(alert[0].1["payload"], json!({"followerSessionId":"a","followerName":"a"}));
     w.event("c", "follow-cancel", &json!({"followerSessionId":"a"}), now);
     assert!(messages(&mut w).is_empty());
     let before = w.people["a"].position.x;
@@ -208,7 +280,9 @@ fn follow_matches_sprint_repaths_and_only_the_target_can_cancel() {
     w.tick(now + 50);
     assert!((w.people["a"].position.x - before - 0.63).abs() < 1e-9);
     for _ in 0..75 {
-        thread::sleep(Duration::from_millis(1));
+        if let Some(finish) = w.searches.start_job() {
+            finish(&mut w.searches);
+        }
         now += 50;
         w.tick(now + 50);
     }
@@ -219,6 +293,76 @@ fn follow_matches_sprint_repaths_and_only_the_target_can_cancel() {
     assert_eq!(m[0].1["payload"], json!({"status":"cancelled","targetSessionId":"b"}));
     assert_eq!(m[1].1["payload"], json!({"followerSessionId":"a","reason":"cancelled"}));
     assert!(w.people["a"].travel.is_none());
+}
+
+fn chase_walking_target(event: &str) {
+    const LATENCY_MS: u64 = 150;
+    const DURATION_MS: u64 = 10_000;
+    let mut w = office();
+    Arc::make_mut(&mut w.map).width = 180.;
+    w.searches.manual_worker();
+    w.event("a", event, &json!({"targetSessionId":"b"}), 0);
+    let mut running = Some((LATENCY_MS, w.searches.start_job().unwrap()));
+    let mut renewals = 0;
+    let mut previous = w.people["a"].position.x;
+    // At equal walking speed with a 12 m head start, neither reference
+    // route can run out between renewals. Only the initial search waits.
+    for now in (TICK_INTERVAL_MS..=DURATION_MS).step_by(TICK_INTERVAL_MS as usize) {
+        w.event("b", "input", &json!({"x":1,"z":0}), now);
+        if running.as_ref().is_some_and(|(due, _)| *due == now) {
+            let (_, finish) = running.take().unwrap();
+            finish(&mut w.searches);
+        }
+        w.tick(now);
+        if let Some(finish) = w.searches.start_job() {
+            assert!(running.is_none());
+            running = Some((now + LATENCY_MS, finish));
+            renewals += 1;
+        }
+        let x = w.people["a"].position.x;
+        if now >= LATENCY_MS {
+            assert!(x > previous, "{event} stopped at {x} after {now} ms");
+        } else {
+            assert_eq!(x, previous);
+        }
+        previous = x;
+    }
+    assert!(renewals >= 15);
+    assert!((w.people["b"].position.x - 63.).abs() < 1e-6);
+    assert!(w.people["a"].travel.is_some());
+}
+
+#[test]
+fn follower_keeps_walking_with_150_ms_search_latency() {
+    chase_walking_target("follow-player");
+}
+
+#[test]
+fn visitor_keeps_walking_with_150_ms_search_latency() {
+    chase_walking_target("auto-move-to-player");
+}
+
+#[test]
+fn follow_waits_for_its_own_cancelled_journey_to_release_the_worker() {
+    let mut w = office();
+    w.searches.manual_worker();
+    w.event("a", "auto-move", &json!({"x":-8,"z":6}), 0);
+    let old = w.searches.start_job().unwrap();
+    w.event("a", "auto-move-cancel", &Value::Null, 499);
+    w.event("a", "follow-player", &json!({"targetSessionId":"b"}), 500);
+    let notices = messages(&mut w);
+    assert_eq!(notices.iter().map(|(_, frame)| frame["payload"]["status"].as_str().unwrap()).collect::<Vec<_>>(), ["cancelled", "started"]);
+    assert!(w.searches.start_job().is_none());
+    old(&mut w.searches);
+    w.tick(550);
+    let follow = w.searches.start_job().expect("retry the admitted approach on the next tick");
+    follow(&mut w.searches);
+    w.tick(600);
+    let notices = messages(&mut w);
+    assert_eq!(notices.len(), 1);
+    assert_eq!(notices[0].0, "b");
+    assert_eq!(notices[0].1["event"], "follow-alert");
+    assert!(w.people["a"].position.x > -12.);
 }
 
 #[test]

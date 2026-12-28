@@ -1,6 +1,9 @@
 //! Process-wide worker budget from routeSearchPool.ts. The actor owns the
 //! only receiver for each request. Replacing the intent drops that receiver.
-use super::{FinishedMap, progress::walkable_length};
+use super::{
+    FinishedMap,
+    progress::{Rejoin, rejoin, walkable_length},
+};
 use office_rules::{
     Position,
     routes::{Goal, Problem, Route, RouteMap},
@@ -68,12 +71,22 @@ struct RoomJobs {
     jobs: VecDeque<Job>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum SubmitError {
+    PreviousJob,
+    Full,
+}
+
 impl Queue {
-    fn push(&mut self, job: Job) -> bool {
+    fn push(&mut self, job: Job) -> Result<(), SubmitError> {
         let room = job.key.0;
-        if self.queued >= MAX_QUEUED || self.counts.get(&room).copied().unwrap_or(0) >= MAX_ROOM_QUEUED || !self.outstanding.insert(job.key.clone()) {
-            return false;
+        if self.outstanding.contains(&job.key) {
+            return Err(SubmitError::PreviousJob);
         }
+        if self.queued >= MAX_QUEUED || self.counts.get(&room).copied().unwrap_or(0) >= MAX_ROOM_QUEUED {
+            return Err(SubmitError::Full);
+        }
+        self.outstanding.insert(job.key.clone());
         self.queued += 1;
         *self.counts.entry(room).or_default() += 1;
         let rooms = &mut self.by_priority[job.request.follow as usize];
@@ -82,7 +95,7 @@ impl Queue {
         } else {
             rooms.push_back(RoomJobs { room, jobs: VecDeque::from([job]) });
         }
-        true
+        Ok(())
     }
 
     fn dequeued(&mut self, room: u64) {
@@ -134,11 +147,21 @@ pub(super) struct Searches {
     pub(super) search_timeout: Duration,
     // Optional non-blocking observation for the ignored release timing test.
     pub timings: Option<std::sync::mpsc::SyncSender<(Duration, Duration)>>,
+    #[cfg(test)]
+    manual: Option<Queue>,
 }
 
 impl Default for Searches {
     fn default() -> Self {
-        Self { geometry: Weak::new(), room: NEXT_ROOM.fetch_add(1, Ordering::Relaxed), grid: Weak::new(), search_timeout: SEARCH_TIMEOUT, timings: None }
+        Self {
+            geometry: Weak::new(),
+            room: NEXT_ROOM.fetch_add(1, Ordering::Relaxed),
+            grid: Weak::new(),
+            search_timeout: SEARCH_TIMEOUT,
+            timings: None,
+            #[cfg(test)]
+            manual: None,
+        }
     }
 }
 
@@ -167,6 +190,7 @@ pub(super) enum Answer {
     Found(Route, f64),
     Refused(Problem),
     Free(Position),
+    Blocked,
     Retry,
     Unavailable,
 }
@@ -196,9 +220,7 @@ impl Job {
             grid.search(&rules, &map.ghost, r.start, r.goal, &r.taken, map.full_volume_m, map.farthest_talk_m, &cancelled)
         };
         let answer = match result {
-            // The immutable map and exact start are checked again on receipt.
-            // Keep the 20 cm segment sampling off the simulation thread too.
-            Ok(route) => walkable_length(r.start, &route.points, &rules, &cancelled).map_or(Answer::Retry, |length| Answer::Found(route, length)),
+            Ok(route) => walkable_length(r.start, &route.points, &rules, &cancelled).map_or(Answer::Blocked, |length| Answer::Found(route, length)),
             Err(Problem::Cancelled) => Answer::Retry,
             Err(Problem::ShutIn) => {
                 r.recovery.as_ref().and_then(|others| map.free_place_near(r.start, others, &cancelled)).map_or(Answer::Refused(Problem::ShutIn), Answer::Free)
@@ -258,7 +280,7 @@ impl Searches {
         drop(evicted);
         grid
     }
-    pub fn submit(&mut self, map: &Arc<FinishedMap>, id: &str, request: Request) -> Option<Pending> {
+    pub fn submit(&mut self, map: &Arc<FinishedMap>, id: &str, request: Request) -> Result<Pending, SubmitError> {
         let (reply, rx) = oneshot::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let start = request.start;
@@ -273,17 +295,21 @@ impl Searches {
             search_timeout: self.search_timeout,
             timings: self.timings.clone(),
         };
-        if !POOL.queue.lock().unwrap().push(job) {
-            return None;
+        let pending = || Pending { start, map: Arc::downgrade(map), cancel: Some(cancel), reply: rx };
+        #[cfg(test)]
+        if let Some(queue) = &mut self.manual {
+            queue.push(job)?;
+            return Ok(pending());
         }
+        POOL.queue.lock().unwrap().push(job)?;
         POOL.ready.notify_one();
-        Some(Pending { start, map: Arc::downgrade(map), cancel: Some(cancel), reply: rx })
+        Ok(pending())
     }
 }
 
 impl Pending {
     pub fn poll(&mut self, map: &Arc<FinishedMap>, at: Position) -> Option<Answer> {
-        if self.map.as_ptr() != Arc::as_ptr(map) || at != self.start {
+        if self.map.as_ptr() != Arc::as_ptr(map) {
             return Some(Answer::Retry);
         }
         let answer = match self.reply.try_recv() {
@@ -292,7 +318,17 @@ impl Pending {
             Ok(answer) => answer,
         };
         self.cancel = None;
-        Some(answer)
+        if at == self.start {
+            return Some(answer);
+        }
+        // Refusals and shut-in recovery apply only at the old start. An
+        // ordinary or adjusted route can still be used from the current one.
+        let Answer::Found(mut route, length) = answer else { return Some(Answer::Retry) };
+        Some(match rejoin(self.start, at, &mut route.points, length, &map.rules(false, false)) {
+            Rejoin::Clear(length) => Answer::Found(route, length),
+            Rejoin::Blocked => Answer::Blocked,
+            Rejoin::TooFar => Answer::Retry,
+        })
     }
 }
 
@@ -310,6 +346,23 @@ impl Drop for Pending {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // These tests advance the worker and room clocks separately. Pop the job
+    // before cancellation to simulate work already running on another thread.
+    impl Searches {
+        pub(in crate::world) fn manual_worker(&mut self) {
+            self.manual = Some(Queue::default());
+        }
+
+        pub(in crate::world) fn start_job(&mut self) -> Option<impl FnOnce(&mut Self) + use<>> {
+            let job = self.manual.as_mut()?.pop()?;
+            Some(move |searches: &mut Self| {
+                let answer = job.run();
+                assert!(searches.manual.as_mut().unwrap().outstanding.remove(&job.key));
+                let _ = job.reply.send(answer);
+            })
+        }
+    }
 
     fn map() -> Arc<FinishedMap> {
         let data = serde_json::from_str(include_str!("../../tests/finished-map.json")).unwrap();
@@ -351,13 +404,13 @@ mod tests {
         let map = map();
         let mut queue = Queue::default();
         for (room, session, follow) in [(1, 1, false), (1, 2, false), (1, 3, false), (1, 4, true), (2, 1, false)] {
-            assert!(queue.push(job(&map, room, session, follow)));
+            queue.push(job(&map, room, session, follow)).unwrap();
         }
         let first = queue.pop().unwrap();
         assert_eq!(first.key, (1, "1".into()));
         // Active work counts even when the front of the room queue changes.
         for _ in 0..1000 {
-            assert!(!queue.push(job(&map, 1, 1, true)));
+            assert_eq!(queue.push(job(&map, 1, 1, true)), Err(SubmitError::PreviousJob));
         }
         assert_eq!(queue.pop().unwrap().key, (2, "1".into()));
         assert!(queue.pop().unwrap().request.follow);
@@ -377,28 +430,54 @@ mod tests {
                 if room == 1 && session == 5 {
                     flag = Some(work.cancel.clone());
                 }
-                assert!(queue.push(work));
+                queue.push(work).unwrap();
             }
-            assert!(!queue.push(job(&map, room, 999, false)));
+            assert_eq!(queue.push(job(&map, room, 999, false)), Err(SubmitError::Full));
         }
         assert_eq!(queue.queued, MAX_QUEUED);
-        assert!(!queue.push(job(&map, 3, 1, true)));
+        assert_eq!(queue.push(job(&map, 3, 1, true)), Err(SubmitError::Full));
         let removed = queue.cancel(&flag.unwrap()).unwrap();
         assert_eq!(removed.key, (1, "5".into()));
-        assert!(queue.push(job(&map, 1, 5, true)));
+        queue.push(job(&map, 1, 5, true)).unwrap();
         assert_eq!(queue.queued, MAX_QUEUED);
     }
 
     #[test]
-    fn completed_answer_for_an_old_map_or_start_is_stale_even_if_already_in_the_mailbox() {
+    fn completed_answer_for_an_old_map_is_stale_even_if_already_in_the_mailbox() {
         let map = map();
         let other = Arc::new((*map).clone());
         let start = Position { x: 1., z: 1. };
-        for (current, at) in [(&other, start), (&map, Position { x: 1.1, z: 1. })] {
-            let (tx, reply) = oneshot::channel();
-            assert!(tx.send(Answer::Found(Route { points: vec![start], destination: start }, 0.)).is_ok());
-            let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
-            assert!(matches!(pending.poll(current, at), Some(Answer::Retry)));
-        }
+        let (tx, reply) = oneshot::channel();
+        assert!(tx.send(Answer::Found(Route { points: vec![start], destination: start }, 0.)).is_ok());
+        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
+        assert!(matches!(pending.poll(&other, start), Some(Answer::Retry)));
+    }
+
+    #[test]
+    fn long_link_rejoins_ahead_and_counts_the_remaining_corners_once() {
+        let map = map();
+        let start = Position { x: -24., z: 6. };
+        let at = Position { x: -8., z: 6. };
+        let destination = Position { x: 24., z: 9. };
+        let points = vec![Position { x: 24., z: 6. }, destination];
+        let (tx, reply) = oneshot::channel();
+        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
+        assert!(pending.poll(&map, at).is_none());
+        assert!(tx.send(Answer::Found(Route { points, destination }, 51.)).is_ok());
+        let Some(Answer::Found(route, length)) = pending.poll(&map, at) else { panic!("expected a route") };
+        assert!((length - 35.).abs() < 1e-9);
+        assert!(route.points[0].x > at.x && route.points[0].x - at.x <= 12.8);
+        assert_eq!(route.points.last(), Some(&destination));
+    }
+
+    #[test]
+    fn an_out_of_budget_link_requests_a_fresh_route_without_reporting_a_blockage() {
+        let map = map();
+        let start = Position { x: -20., z: 6. };
+        let destination = Position { x: 20., z: 6. };
+        let (tx, reply) = oneshot::channel();
+        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
+        assert!(tx.send(Answer::Found(Route { points: vec![destination], destination }, 40.)).is_ok());
+        assert!(matches!(pending.poll(&map, Position { x: -20., z: 25. }), Some(Answer::Retry)));
     }
 }

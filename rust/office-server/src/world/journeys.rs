@@ -134,7 +134,7 @@ impl Journey {
             }
         };
         let recovery = (!self.freed).then(|| world.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect());
-        self.pending = world.searches.submit(&world.map, id, Request { start, goal, follow: false, taken: world.taken(id), recovery, adjust: None });
+        self.pending = world.searches.submit(&world.map, id, Request { start, goal, follow: false, taken: world.taken(id), recovery, adjust: None }).ok();
         self.retry = self.pending.is_none().then(|| now.saturating_add(SEARCH_RETRY_MS));
     }
 
@@ -145,8 +145,10 @@ impl Journey {
             // Simultaneous searches can reserve the same place. Only the last
             // segment changes. Try nearby spots off the actor, then recheck.
             let goal = self.person_at.map_or(Goal::Place(dest), Goal::Beside);
-            self.pending =
-                world.searches.submit(&world.map, id, Request { start: at, goal, taken: world.taken(id), follow: false, recovery: None, adjust: Some(route) });
+            self.pending = world
+                .searches
+                .submit(&world.map, id, Request { start: at, goal, taken: world.taken(id), follow: false, recovery: None, adjust: Some(route) })
+                .ok();
             if self.pending.is_none() {
                 self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
             }
@@ -194,6 +196,14 @@ impl Journey {
         true
     }
 
+    fn stand(&mut self, person: &mut super::Person, now: u64) {
+        if self.walk.take().is_some() {
+            self.patience = now.saturating_add(SEARCH_PATIENCE_MS);
+        }
+        self.destination = None;
+        person.riding_horse = false;
+    }
+
     fn advance(&mut self, world: &mut World, id: &str, now: u64) -> Option<JourneyStatus> {
         if let Some(reason) = self.refusal(world, id) {
             return Some(JourneyStatus::Refused(reason));
@@ -206,8 +216,12 @@ impl Journey {
             self.pending = None;
             let moved = self.target().zip(self.person_at).is_some_and(|(other, before)| distance(world.people[other].position, before) > PERSON_MOVED_M);
             match answer {
-                _ if moved => self.retry = Some(now),
                 Answer::Found(route, length) => self.accept(world, id, route, length, now),
+                Answer::Blocked => {
+                    self.stand(world.people.get_mut(id).unwrap(), now);
+                    self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
+                }
+                _ if moved => self.retry = Some(now),
                 Answer::Refused(reason) => return Some(JourneyStatus::Refused(reason.as_str())),
                 Answer::Retry | Answer::Unavailable => self.retry = Some(now.saturating_add(SEARCH_RETRY_MS)),
                 Answer::Free(place) => {
@@ -227,10 +241,7 @@ impl Journey {
             player.input = None;
             let step = walk.advance(player, rules);
             if !matches!(step, Step::Walking) {
-                self.walk = None;
-                self.destination = None;
-                player.riding_horse = false;
-                self.patience = now.saturating_add(SEARCH_PATIENCE_MS);
+                self.stand(player, now);
                 if matches!(step, Step::HeldUp) {
                     self.held_up += 1;
                     if self.held_up > MAX_HELD_UP_COUNT {
@@ -247,7 +258,8 @@ impl Journey {
                 }
             }
         }
-        // Submit renewals after advancing so the start is still current on the next tick.
+        // A person who walked on can need another search even on the tick
+        // their previous route arrived. Keep walking during that search.
         if self.pending.is_none()
             && self.retry.map_or_else(
                 || self.target().zip(self.person_at).is_some_and(|(other, before)| distance(world.people[other].position, before) > PERSON_MOVED_M),

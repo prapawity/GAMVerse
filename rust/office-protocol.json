@@ -848,13 +848,14 @@
     {
       "direction": "client",
       "name": "auto-move",
-      "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a322c22726571756573744964223a22726571756573745f31227d7d",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a322c22646f75626c65436c69636b223a747275652c22726571756573744964223a22726571756573745f31227d7d",
       "decoded": {
         "type": "event",
         "event": "auto-move",
         "payload": {
           "x": 1,
           "z": 2,
+          "doubleClick": true,
           "requestId": "request_1"
         }
       }
@@ -1054,6 +1055,34 @@
           "action": "status",
           "zoneId": "studio",
           "requestId": "01234567-89ab-4cde-8012-3456789abcde"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "name": "auto-move single click",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a322c22646f75626c65436c69636b223a66616c73652c22726571756573744964223a22726571756573745f31227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "auto-move",
+        "payload": {
+          "x": 1,
+          "z": 2,
+          "doubleClick": false,
+          "requestId": "request_1"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "name": "auto-move legacy",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a327d7d",
+      "decoded": {
+        "type": "event",
+        "event": "auto-move",
+        "payload": {
+          "x": 1,
+          "z": 2
         }
       }
     },
@@ -1832,6 +1861,12 @@
       "direction": "client",
       "name": "wrong type",
       "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a2231222c227a223a307d7d",
+      "decoded": null
+    },
+    {
+      "direction": "client",
+      "name": "wrong doubleClick type",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a302c22646f75626c65436c69636b223a2274727565227d7d",
       "decoded": null
     },
     {

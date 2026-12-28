@@ -28,6 +28,7 @@ use tokio_tungstenite::tungstenite::Error as WireError;
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 const OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(3);
+const CLOSE_ANSWER_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_MISSED_PINGS: u8 = 2;
 const MALFORMED: End = (1002, "");
 const TOO_LARGE: End = (1009, "");
@@ -47,7 +48,10 @@ pub async fn upgrade(State(app): State<App>, headers: HeaderMap, ws: WebSocketUp
         };
         if end != line::ABORT {
             let close = CloseFrame { code: end.0, reason: end.1.into() };
-            let _ = write(&mut socket, Message::Close(Some(close))).await;
+            if write(&mut socket, Message::Close(Some(close))).await {
+                // Dropping a socket with unread input resets the line, and the peer never learns the close code.
+                let _ = timeout(CLOSE_ANSWER_TIMEOUT, async { while let Some(Ok(_)) = socket.recv().await {} }).await;
+            }
         }
     })
 }

@@ -77,6 +77,9 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
       databaseConfig.connectionString = url.href;
     }
     store = new Pool({ ...databaseConfig, max: 2, connectionTimeoutMillis: 5_000 });
+    // pool.end() can resolve before the server closes a backend, and the forced drop then reports to that client.
+    store.on("error", () => {});
+    store.on("connect", client => { client.on("error", () => {}); });
     const testEnvironment = { ...suppliedEnvironment, DATABASE_URL: databaseConfig.connectionString ?? "", PGDATABASE: name };
     // Run the existing Node initializer in isolation. The Node room fixture mocks infra/db in this process.
     await promisify(execFile)(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", `

@@ -1,3 +1,4 @@
+import type { OfficeConnection } from "../connection/officeConnection";
 import { ManualCollision } from "./manualCollision";
 import { replayManualRuns, paceManualTarget } from "./manualReplay";
 import {
@@ -32,10 +33,7 @@ type Walker = Position & {
   vehiclePropZ?: number;
   vehiclePropRotation?: number;
 };
-type InputRoom = {
-  send(event: string, payload: unknown): void;
-  connection: { isOpen: boolean };
-};
+type InputRoom = Pick<OfficeConnection, "send" | "isOpen">;
 const TRAVEL_ACTIONS: readonly string[] = [
   "auto-move",
   "auto-move-to-player",
@@ -181,7 +179,7 @@ export class ManualMovement {
     nowMs: number,
     reconnecting: boolean,
   ): void {
-    if (!room?.connection.isOpen || reconnecting) return;
+    if (!room?.isOpen || reconnecting) return;
     const next = this.gate.take(input, nowMs);
     if (!next) return;
     const stamp = moving(next) || this.sentTranslation;

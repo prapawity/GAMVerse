@@ -1,6 +1,6 @@
 import { serverText } from "../words/serverText";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import { PRIVATE_ZONE_ACCESS_REQUEST_EVENT, PRIVATE_ZONE_COMMAND_EVENT, type PrivateZoneAccessSnapshot } from "@gammyverse/shared";
 import type { ConversationTransport } from "../media/conversationState";
 import { ConversationAccessState, observeConversationAccess, privateActionEnabled, type ConversationAccessZone, type PrivateZoneAction } from "./conversationAccessState";
@@ -10,7 +10,7 @@ import { useConversationRequest } from "./useConversationRequest";
 const ACCESS_CLOCK_INTERVAL_MS = 1_000;
 const REQUEST_FAILED_LABEL = "Room access could not be changed. Please refresh and try again.";
 export interface ConversationAccessProps {
-  room: Room | null;
+  room: OfficeConnection | null;
   officeId: string | null;
   sessionKey: string | null;
   zoneId: string | null;

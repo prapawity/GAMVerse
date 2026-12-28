@@ -1,0 +1,179 @@
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { mock, type TestContext } from "node:test";
+import { defineServer, matchMaker } from "@colyseus/core";
+import { DEFAULT_CHARACTER_ID, OfficeState, ROOM_PROP_CATALOG, type OfficeJoinOptions } from "@gammyverse/shared";
+import { RoomServiceClient } from "livekit-server-sdk";
+import { OfficeTransport } from "../../infra/officeTransport.js";
+import { tokenHash } from "../../infra/tokenHash.js";
+import { OFFICE_JOIN_METHODS } from "../officeAdmission.js";
+import { observe, type Connection, type Office } from "./connection.js";
+
+const CONNECTION_LIMIT_MS = 15_000;
+const ORIGIN = "http://localhost:5173";
+const HOST = "127.0.0.1";
+const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
+const chair = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
+const car = ROOM_PROP_CATALOG.find(item => item.vehicleId)!;
+const wall = (id: string, x: number) => ({ id, axis: "vertical", x, z: 0, length: 8, thickness: 0.3, height: 2.4 });
+function map(version: number) {
+  const prop = { width: 1, depth: 1, rotation: 0, collision: false };
+  return { version: 1, layout: {
+    version: 1, dimensions: { width: 60, depth: 60 }, doors: [],
+    walls: version === 1 ? [wall("east", 3)] : [wall("east", 3), wall("west", -3)],
+    props: [{ ...prop, id: "seat", asset: chair.asset, x: 0, z: 10 },
+      { ...prop, id: "car", asset: car.asset, x: 0, z: -10, collision: true }],
+    zones: [{ id: "studio", kind: "meeting", name: "Studio", x: 12, z: 0, width: 6, depth: 6, color: "#ffffff" }],
+  } };
+}
+
+// Resolve the browser's installed SDK, just like scripts/village-load-test. No server dependency.
+const browser = createRequire(new URL("../../../../client/package.json", import.meta.url));
+type BrowserRoom = {
+  sessionId: string;
+  state: OfficeState;
+  send(event: string, value: unknown): void;
+  onMessage(event: "*", listen: (event: string, payload: unknown) => void): void;
+  onLeave(listen: (code: number, reason: string) => void): void;
+  onDrop(listen: () => void): void;
+  onReconnect(listen: () => void): void;
+  connection: { close(): void };
+  reconnection: { minUptime: number; enabled: boolean };
+  leave(): Promise<unknown>;
+};
+const { Client }: { Client: new (url: string, options: { headers: Record<string, string> }) => {
+  joinOrCreate(type: string, options: OfficeJoinOptions, state: typeof OfficeState): Promise<BrowserRoom>;
+} } = await import(browser.resolve("@colyseus/sdk"));
+
+/** Bound protocol operations too, including a server that accepts a socket but never completes the join. */
+async function bounded<T>(pending: Promise<T>, label: string, late?: (value: T) => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      if (late) void pending.then(late, () => {});
+      reject(new Error(`Timed out waiting for ${label}`));
+    }, CONNECTION_LIMIT_MS);
+  });
+  try { return await Promise.race([pending, deadline]); }
+  finally { clearTimeout(timer); }
+}
+
+function connect(room: BrowserRoom): Connection {
+  const inbox: { event: string; payload: unknown }[] = [];
+  room.onMessage("*", (event, payload) => inbox.push({ event, payload }));
+  let end: { code: number; reason: string } | undefined;
+  room.onLeave((code, reason) => { end = { code, reason }; });
+  return {
+    id: room.sessionId,
+    person: (id = room.sessionId) => room.state.players.get(id),
+    send: (event, payload) => room.send(event, payload),
+    message: <T>(event: string, accept?: (payload: T) => boolean) => observe(event, () => {
+      const index = inbox.findIndex(entry => entry.event === event && (!accept || accept(entry.payload as T)));
+      if (index >= 0) return inbox.splice(index, 1)[0]!.payload as T;
+    }),
+    async dropAndReturn() {
+      let dropped = false, returned = false;
+      room.onDrop(() => { dropped = true; });
+      room.onReconnect(() => { returned = true; });
+      room.reconnection.enabled = true;
+      room.reconnection.minUptime = 0;
+      room.connection.close();
+      await observe("drop and reconnection", () => dropped && returned || undefined);
+    },
+    closed: () => observe("close", () => end),
+    leave: async () => { if (!end) await bounded(room.leave(), "leave"); },
+  };
+}
+
+export async function startOfficeServer() {
+  // Node workers cannot always resolve TypeScript .js imports via the tsx loader.
+  // Emit the same route worker as dev:realtime, including on a clean checkout.
+  await build({
+    absWorkingDir: fileURLToPath(new URL("../../../", import.meta.url)),
+    entryPoints: ["src/offices/routeSearchWorker.ts"], outfile: "dist/routeSearchWorker.js",
+    bundle: true, platform: "node", format: "esm", external: ["@colyseus/*", "pg", "express"],
+  });
+  // Test files run in separate processes. Only the database and outbound media service are replaced.
+  Object.assign(process.env, {
+    PGDATABASE: "office-contract-test", CLIENT_ORIGIN: ORIGIN,
+    LIVEKIT_URL: "ws://127.0.0.1", LIVEKIT_API_KEY: "test", LIVEKIT_API_SECRET: "test",
+  });
+  const { database } = await import("../../infra/db.js");
+  const { OfficeRoom, officeRoomDefinition } = await import("../OfficeRoom.js");
+  const users = new Map<string, string>();
+  const removed = new Set<string>();
+  const changed = new Set<string>();
+  const role = (office: string, username: string) => ({ owner_username: "owner",
+    membership_role: removed.has(office + username) || username === "visitor" ? null : "user" });
+  function rows(sql: string, values: string[]) {
+    if (sql.includes("SELECT sessions.token_hash")) return [...users].map(([token_hash, username]) =>
+      ({ token_hash, username, ...role(values[0]!, username) }));
+    if (sql.includes("FROM app_sessions sessions")) {
+      const username = users.get(values[0]!);
+      return username ? [{ username, character_id: DEFAULT_CHARACTER_ID, created_at: new Date(), expires_at: new Date(Date.now() + SESSION_LEFT_MS) }] : [];
+    }
+    if (sql.includes("AS membership_role")) return [role(values[0]!, values[1]!)];
+    if (sql.includes("SELECT maps.config")) {
+      const version = changed.has(values[0]!) ? 2 : 1;
+      return [{ config: map(version), config_version: version, desks_version: 0, layout_kind: "original" }];
+    }
+    if (sql.includes("INSERT INTO app_office_chat_messages")) return [{ id: "1", created_at: new Date() }];
+    if (/app_office_desks|app_office_user_availability|app_office_activity|^UPDATE app_(users|offices)/.test(sql)) return [];
+    throw new Error(`Unexpected database query: ${sql}`);
+  }
+  mock.method(database!, "query", async (sql: string, values: string[]) => ({ rows: rows(sql, values) }));
+  mock.method(RoomServiceClient.prototype, "listParticipants", async () => []);
+  mock.method(RoomServiceClient.prototype, "removeParticipant", async () => {});
+  mock.method(RoomServiceClient.prototype, "deleteRoom", async () => {});
+  mock.method(RoomServiceClient.prototype, "sendData", async () => {});
+  matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
+  const http = createServer();
+  const server = defineServer({ transport: new OfficeTransport({ server: http }), rooms: { office: officeRoomDefinition }, greet: false, gracefullyShutdown: false });
+  async function stop() {
+    try { await bounded(server.gracefullyShutdown(false), "shutdown"); }
+    finally {
+      if (http.listening) http.close();
+      await database!.end();
+      mock.restoreAll();
+    }
+  }
+  let url: string;
+  try {
+    const listening = Promise.race([server.listen(0, HOST), new Promise<never>((_, reject) => http.once("error", reject))]);
+    await bounded(listening, "listening socket");
+    const address = http.address();
+    if (!address || typeof address === "string") throw new Error("Missing office listener");
+    url = `http://${HOST}:${address.port}`;
+  } catch (error) {
+    await stop();
+    const failure = error as NodeJS.ErrnoException;
+    if (failure.syscall === "listen" && failure.code === "EPERM") return undefined;
+    throw error;
+  }
+  return {
+    stop,
+    office(t: TestContext): Office {
+      const officeId = randomUUID();
+      const people: Connection[] = [];
+      t.after(async () => { await Promise.all(people.map(person => person.leave())); });
+      return {
+        async join(name, lastPosition, comeback) {
+          const token = randomUUID();
+          users.set(tokenHash(token), name);
+          const client = new Client(url, { headers: { origin: ORIGIN, cookie: "gv_session=" + token } });
+          const joining = client.joinOrCreate("office", { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback }) }, OfficeState);
+          const line = connect(await bounded(joining, "join", room => { void room.leave(); }));
+          people.push(line);
+          await observe("own avatar", () => line.person()?.presence === "online" ? line.person() : undefined);
+          return line;
+        },
+        // The same two notifications the API sends after a committed change. All assertions use the socket.
+        async removeMember(name) { removed.add(officeId + name); await OfficeRoom.recheckMember(name, officeId); },
+        async addWall() { changed.add(officeId); await OfficeRoom.updateMap(officeId); },
+      };
+    },
+  };
+}

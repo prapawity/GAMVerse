@@ -1,3 +1,4 @@
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { CONVERSATION_SNAPSHOT_EVENT, PlayerState, PRIVATE_ADMISSION_TTL_MS, type ConversationSnapshot } from "@gammyverse/shared";
@@ -10,12 +11,13 @@ import { realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 
 type Internals = {
   step(dt: number): void; applyMapConfig(config: unknown, version: number): void;
-  updateMeetingMembership(): void; updateProximity(): void; refreshPrivateAccess(): void;
-  privacy: PrivateConversations; lockedZoneIds: Set<string>; sessionSecurity: SessionSecurity;
+  invalidateRouteIntent(id: string): void;
+  updateMeetingMembership(): void; updateProximity(): void;
+  privacy: PrivateConversations; zoneAccess: RoomZoneAccess; sessionSecurity: SessionSecurity;
   movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
   mediaZoneBySessionId: Map<string, { id: string }>;
   mediaIdentityBySessionId: Map<string, string>; usernamesBySessionId: Map<string, string>;
-  conversations: SpatialConversations; reconcilingPrivateAccess: boolean;
+  conversations: SpatialConversations;
 };
 async function fixture() {
   const room = new OfficeRoom();
@@ -31,6 +33,29 @@ async function fixture() {
   }
   return { room, internal };
 }
+
+test("one lock snapshot per projection still invalidates only the person whose admission changed", async () => {
+  const { room, internal } = await fixture();
+  try {
+    let admitted = false;
+    const locks = mock.method(internal.privacy, "lockedIds", () => new Set(["room"]));
+    mock.method(internal.privacy, "isLocked", () => true);
+    mock.method(internal.privacy, "canEnter", (id: string) => admitted && id === "alice");
+    internal.zoneAccess.refresh();
+    assert.equal(locks.mock.callCount(), 1);
+    const invalidate = mock.method(internal, "invalidateRouteIntent");
+    admitted = true;
+    internal.zoneAccess.refresh();
+    assert.equal(locks.mock.callCount(), 2);
+    assert.deepEqual(invalidate.mock.calls.map(call => call.arguments[0]), ["alice"]);
+    invalidate.mock.resetCalls();
+    locks.mock.mockImplementation(() => new Set<string>());
+    internal.zoneAccess.refresh();
+    assert.equal(locks.mock.callCount(), 3);
+    // Bob's access changed. Removing the lock then invalidates the shared navigation geometry for both.
+    assert.deepEqual(invalidate.mock.calls.map(call => call.arguments[0]), ["bob", "alice", "bob"]);
+  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
+});
 
 test("stationary ticks batch projections, but movement crossing a zone boundary reconciles in that same tick", async () => {
   let nowMs = 1000; mock.method(performance, "now", () => nowMs);
@@ -100,7 +125,7 @@ test("stationary admitted-guest expiry keeps the room epoch, denies the guest gr
     nowMs: () => Date.now(), id: () => `request-${++sequence}`,
     queries: { authorize: async () => true, owner: async () => null },
     epochs: new PrivateMediaEpochs({ removeRoom: async name => { removedRooms.push(name); }, epoch: () => (++sequence).toString(16).padStart(24, "0") }),
-    onChange: () => { if (!internal.reconcilingPrivateAccess) { internal.updateMeetingMembership(); internal.updateProximity(); } },
+    onChange: () => { if (!internal.zoneAccess.reconciling) { internal.updateMeetingMembership(); internal.updateProximity(); } },
   });
   for (const id of ["alice", "bob"]) {
     internal.mediaIdentityBySessionId.set(id, `${id}-media`); internal.usernamesBySessionId.set(id, id);
@@ -147,13 +172,13 @@ test("retained meeting locks expire and publish room effects on timers with no t
   mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100_000 });
   const { room, internal } = await fixture();
   try {
-    internal.refreshPrivateAccess();
+    internal.zoneAccess.refresh();
     internal.privacy.access.lockForMeeting("room", ["alice", "bob"], Date.now());
-    internal.refreshPrivateAccess();
-    assert.equal(internal.lockedZoneIds.has("room"), true);
+    internal.zoneAccess.refresh();
+    assert.equal(internal.zoneAccess.locks.has("room"), true);
     const projection = mock.method(internal, "updateProximity");
     mock.timers.tick(PRIVATE_ADMISSION_TTL_MS);
-    assert.equal(internal.lockedZoneIds.has("room"), false);
+    assert.equal(internal.zoneAccess.locks.has("room"), false);
     assert.equal(projection.mock.callCount(), 1);
     room.onDispose();
     mock.timers.tick(PRIVATE_ADMISSION_TTL_MS);

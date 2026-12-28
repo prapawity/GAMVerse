@@ -1,3 +1,4 @@
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { SIGNAL_TIME_EVENT, isSignalTime, PlayerState, type RoomLayoutZone } from "@gammyverse/shared";
@@ -254,19 +255,19 @@ async function roomFixture() {
   });
   mock.method(console, "info", () => {});
   const internal = room as unknown as {
-    mapLayout: { zones: RoomLayoutZone[] };
+    map: { layout: { zones: RoomLayoutZone[] } };
     worldVersion: number;
     updatePrivateMembership(): void;
     mediaZoneBySessionId: Map<string, RoomLayoutZone>;
     meetingMembersBySessionId: Set<string>;
-    lockedZoneIds: Set<string>;
+    zoneAccess: RoomZoneAccess;
     usernamesBySessionId: Map<string, string>;
     sessionSecurity: SessionSecurity;
     accessCheck: AccessCheck;
     connectionGrace: ConnectionGrace;
   };
   await room.onCreate({ officeId: OFFICE_ID });
-  internal.mapLayout.zones = [meeting, desk];
+  internal.map.layout.zones = [meeting, desk];
   mock.method(internal.accessCheck, "reconnect", async () => ({ accountActive: true, officeMember: true, officeRole: "user", unchecked: true }));
   const add = (id: string) => {
     const player = person(id);
@@ -345,7 +346,7 @@ test("actual room reconnect within grace keeps meeting recording and spatial sna
       "recording",
     );
     f.events.length = 0;
-    f.internal.lockedZoneIds = new Set([meeting.id]);
+    f.internal.zoneAccess.locks = new Set([meeting.id]);
     const beforeSignalMs = performance.timeOrigin + performance.now();
     f.handlers.get("request-spatial-state")!(peer, undefined);
     assert.deepEqual(
@@ -371,7 +372,7 @@ test("actual room reconnect within grace keeps meeting recording and spatial sna
       name: "Meeting",
       locked: true,
     });
-    f.internal.lockedZoneIds = new Set();
+    f.internal.zoneAccess.locks = new Set();
     f.events.length = 0;
     f.handlers.get("request-spatial-state")!(peer, undefined);
     assert.equal(f.events.find((event) => event.type === "media-zone")?.payload.locked, false);

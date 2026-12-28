@@ -1,10 +1,10 @@
-import type { Room } from "@colyseus/sdk";
-import type { MeetingRecordingMessage, OfficeState } from "@gammyverse/shared";
+import type { OfficeConnection } from "../../connection/officeConnection";
+import type { MeetingRecordingMessage } from "@gammyverse/shared";
 import { canStartRecording, MAX_LOCAL_RECORDING_BYTES, RecordingCaptureEpoch } from "./boundedRecordingBuffer";
 import { recordingWords } from "./recordingWords";
 import { LocalCapture, MAX_LOCAL_RECORDING_DURATION_MS, recordingFormat, type LocalCaptureEvents, type LocalCaptureResult } from "./localCapture";
 
-export type RecordingRoom = Pick<Room<OfficeState>, "sessionId" | "send" | "onMessage">;
+export type RecordingRoom = Pick<OfficeConnection, "sessionId" | "send" | "onMessage">;
 /** Where the person is. `room` stays set through a short loss of the office connection, `online` does not. */
 export type RecordingContext = { room: RecordingRoom | null; online: boolean; zoneId: string | null; active: boolean; connected: boolean; officeName: string };
 type RecordingState = "idle" | "awaiting-consent" | "consent-progress" | "recording" | "finalizing";

@@ -1,6 +1,6 @@
 import { serverText } from "../words/serverText";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import { isValidUserStatusCommand, type CustomStatus, type UserStatus, type UserStatusCommand } from "@gammyverse/shared";
 import { matchesAvailabilityAcknowledgement, matchesAvailabilityResponseRequestId, type AvailabilityAcknowledgement } from "./AvailabilitySave";
 
@@ -13,7 +13,7 @@ type AvailabilitySaveState = { pending: boolean; error: string | null; savedSequ
 type PendingSave = { command: UserStatusCommand; resolve(saved: boolean): void };
 const INITIAL_STATE: AvailabilitySaveState = { pending: false, error: null, savedSequence: 0 };
 
-export function useAvailabilityStatus(room: Room | null) {
+export function useAvailabilityStatus(room: OfficeConnection | null) {
   const [state, setState] = useState<AvailabilitySaveState>(INITIAL_STATE);
   const pendingRef = useRef<PendingSave | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

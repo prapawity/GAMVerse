@@ -35,7 +35,7 @@ async function fixture(index: number) {
   const client = { sessionId: "s1", send: (event: string, payload: unknown) => { sent.push({ event, payload }); }, raw() {}, leave: (code: number) => { left.push(code); } } as unknown as Client;
   room.clients.push(client as never);
   mock.method(room, "broadcast", (event: string, payload: unknown) => { sent.push({ event, payload }); });
-  const internals = room as unknown as { sessionSecurity: { activate(username: string, id: string, token: string): void }; usernamesBySessionId: Map<string, string>; officeRolesBySessionId: Map<string, string>; mapEditorSessionId: string | null };
+  const internals = room as unknown as { sessionSecurity: { activate(username: string, id: string, token: string): void }; usernamesBySessionId: Map<string, string>; officeRolesBySessionId: Map<string, string>; editLock: { sessionId: string | null } };
   internals.sessionSecurity.activate("alice", "s1", "token-alice");
   internals.usernamesBySessionId.set("s1", "alice");
   internals.officeRolesBySessionId.set("s1", "user");
@@ -59,7 +59,7 @@ test("a new role reaches the connected person without a new connection, and its 
     assert.equal(await f.editLock(true), true, "an admin may edit the map at once");
     f.answers.role = "user";
     await OfficeRoom.recheckMember("alice", officeId(1));
-    assert.equal(f.internals.mapEditorSessionId, null, "the edit lock is free again");
+    assert.equal(f.internals.editLock.sessionId, null, "the edit lock is free again");
     assert.equal(await f.editLock(true), false, "and is refused after the demotion");
     assert.deepEqual(f.left, []);
   } finally { f.cleanup(); }

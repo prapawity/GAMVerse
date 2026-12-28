@@ -36,7 +36,7 @@ function office(map = layout()) {
   movement.reset("me");
   movement.available(true);
   const room = {
-    connection: { isOpen: true },
+    isOpen: true,
     send(_event: string, input: unknown) {
       sent.push(input as MovementInput);
     },
@@ -77,7 +77,7 @@ test("actual sent intents get ordered sequences, while repeated stops and unsent
   );
   h.send(stop, 70);
   assert.equal(h.sent.at(-1)?.moveSeq, undefined);
-  h.room.connection.isOpen = false;
+  h.room.isOpen = false;
   h.send(forward, 200);
   assert.equal(h.sent.length, 3);
 });

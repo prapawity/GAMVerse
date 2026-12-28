@@ -1,3 +1,4 @@
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CAMPUS_WORLD, PlayerState, type RoomLayout, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
@@ -10,18 +11,17 @@ const DENIED_ZONE: RoomLayoutZone = { id: "locked-desk", name: "Private desk", k
 const BASE_WORLD: WorldConfig = { ...CAMPUS_WORLD, width: 20, depth: 20, walls: [], obstacles: [], collisionGrid: undefined, spawnPoints: [{ x: 0, z: 0 }] };
 type VehicleExitRoom = {
   world: WorldConfig;
-  mapLayout: RoomLayout;
-  mapConfig: unknown;
-  lockedZoneIds: Set<string>;
+  map: { layout: RoomLayout; config: unknown };
+  zoneAccess: RoomZoneAccess;
   exitVehicle(sessionId: string, player: PlayerState): void;
 };
 function fixture(zone: RoomLayoutZone) {
   const room = new OfficeRoom();
   const internal = room as unknown as VehicleExitRoom;
   internal.world = BASE_WORLD;
-  internal.mapLayout = { version: 1, props: [CAR], zones: [zone], walls: [], doors: [], dimensions: { width: BASE_WORLD.width, depth: BASE_WORLD.depth } };
-  internal.mapConfig = { version: 1, layout: internal.mapLayout };
-  internal.lockedZoneIds.add(zone.id);
+  internal.map.layout = { version: 1, props: [CAR], zones: [zone], walls: [], doors: [], dimensions: { width: BASE_WORLD.width, depth: BASE_WORLD.depth } };
+  internal.map.config = { version: 1, layout: internal.map.layout };
+  internal.zoneAccess.locks.add(zone.id);
   const player = new PlayerState();
   player.username = "guest";
   player.x = 0;

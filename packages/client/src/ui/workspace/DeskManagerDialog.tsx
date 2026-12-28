@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import { Button, Icon, SearchField, StateNote } from "../kit";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "./CalmDialog";
@@ -7,7 +7,7 @@ import { useDeskManager } from "./useDeskManager";
 import type { DeskManagerContext } from "./deskManager";
 import { deskManagerMembers, deskManagerRows, deskOwnerDisplayName, vacantDeskIntent, type DeskManagerIntent } from "./deskManagerState";
 
-export interface DeskManagerDialogProps { context: DeskManagerContext; officeName: string; room?: Room | null; onClose(): void; onChanged?(): void }
+export interface DeskManagerDialogProps { context: DeskManagerContext; officeName: string; room?: OfficeConnection | null; onClose(): void; onChanged?(): void }
 /** Who has which desk. A desk with an owner is never taken over: it has to be given back first. */
 export function DeskManagerDialog({ context, officeName, room, onClose, onChanged }: DeskManagerDialogProps) {
   const say = useWords(), manager = useDeskManager(context, room), { snapshot } = manager, [findDesk, setFindDesk] = useState(""), [findPerson, setFindPerson] = useState(""), [username, setUsername] = useState("");

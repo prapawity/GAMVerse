@@ -4,6 +4,8 @@ import { networkOf } from "../http/clientKey.js";
 import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { logServerError } from "../infra/logger.js";
 import type { OfficeRoomDirectory } from "./officeRoomDirectory.js";
+import { joinPlaceRefusal, type OfficePlaces } from "./officeArrival.js";
+export type { OfficePlaces } from "./officeArrival.js";
 
 const DEFAULT_OFFICE_CAPACITY_PEOPLE = 150;
 /** Colyseus counts reserved seats and the 20 s held for dropped connections. Its own limit must stay out of the way. */
@@ -47,16 +49,9 @@ export async function readJoinAccess(options: unknown, headers: Headers, queries
   return { session, token, join, role };
 }
 
-export interface OfficePlaces {
-  capacity: number;
-  /** People with a live connection, without this one. A seat held for a dropped connection is not a person. */
-  onlineOthers(username: string): number;
-  openElsewhere(username: string, tab: string | undefined): boolean;
-}
-
 export function requirePlace(places: OfficePlaces, username: string, join: OfficeJoinOptions) {
-  if (join.comeback && places.openElsewhere(username, join.tab)) throw refuseJoin("openElsewhere", "This office is open in another tab or on another device.");
-  if (places.onlineOthers(username) >= places.capacity) throw refuseJoin("full", `This office is full (${places.capacity} people).`);
+  const refusal = joinPlaceRefusal(places, username, join);
+  if (refusal) throw refuseJoin(refusal.reason, refusal.message);
 }
 
 export function readOfficeCapacity(env: NodeJS.ProcessEnv = process.env) {

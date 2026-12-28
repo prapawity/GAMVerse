@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import { OFFICE_DESKS_CHANGED_EVENT } from "@gammyverse/shared";
 import { DeskManagerController, type DeskManagerContext } from "./deskManager";
 import { EMPTY_DESK_MANAGER_STATE } from "./deskManagerState";
 
-export function useDeskManager(context: DeskManagerContext, room?: Room | null) {
+export function useDeskManager(context: DeskManagerContext, room?: OfficeConnection | null) {
   const [controller] = useState(() => new DeskManagerController());
   const state = useSyncExternalStore(controller.subscribe, () => controller.snapshot);
   const { endpoint, officeId, username, sessionKey, configVersion } = context;

@@ -93,7 +93,7 @@ test("lazy 2D and 3D frames share dismount prediction and signals while interact
   Object.assign(me, { ridingHorse: true, lastMoveSeq: 0, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 });
   const hints: unknown[] = [];
   const read = createOfficeFrame((_driving, near) => hints.push(near?.propId ?? null));
-  const room = { connection: { isOpen: true }, send: () => {} };
+  const room = { isOpen: true, send: () => {} };
   movement.send(room, { x: 1, z: 0, sprint: false }, 0, false);
   const moving = read(props, 100);
   assert.ok(Math.abs(moving.localPlayer!.x - me.x - 0.315) < 1e-9, "manual input predicts dismount immediately");

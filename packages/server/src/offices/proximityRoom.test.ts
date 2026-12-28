@@ -133,12 +133,12 @@ test("somebody walking past a conversation is the only one who is sent to a voic
 test("village team room spans beyond talk radius and never carries public audio across its doorway", () => {
   const room = new OfficeRoom();
   const internal = room as unknown as {
-    mapLayout: RoomLayout; proximityBySessionId: Map<string, Set<string>>; updateProximity(): void; refreshConversations(): void;
+    map: { layout: RoomLayout }; proximityBySessionId: Map<string, Set<string>>; updateProximity(): void; refreshConversations(): void;
     proximityGroups: ProximityGroups; world: { proximityRadius: number };
   };
   mock.method(internal, "refreshConversations", () => {});
   try {
-    internal.mapLayout = generateVillage({ teamCount: 2, peoplePerTeam: 4, seed: 1 }).layout;
+    internal.map.layout = generateVillage({ teamCount: 2, peoplePerTeam: 4, seed: 1 }).layout;
     const add = (id: string, x: number, z: number) => {
       const player = new PlayerState();
       player.presence = "online"; player.x = x; player.z = z;

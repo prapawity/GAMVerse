@@ -87,7 +87,7 @@ test("meet brings both into one free meeting room, whichever of the rooms is the
     const apartM = distance(kit.player("ann"), kit.player("bob"));
     assert.ok(apartM >= 0.85, `${room.id}: ${apartM} m apart`);
     for (const id of ["ann", "bob"]) for (const door of doorsOf(room)) assert.ok(distance(kit.player(id), door) >= 1.5, `${room.id}: ${id} stands in the doorway`);
-    assert.ok(kit.internals.lockedZoneIds.has(room.id), "the two have the room to themselves");
+    assert.ok(kit.internals.zoneAccess.locks.has(room.id), "the two have the room to themselves");
   }
 }));
 

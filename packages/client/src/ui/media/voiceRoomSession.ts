@@ -292,7 +292,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
         this.publish({ muted: true, busy: false, reconnecting: false });
         return;
       }
-      const pendingRoom = this.dependencies.createRoom();
+      const pendingRoom = this.dependencies.createRoom(this.tries.needsEveryServer);
       this.pendingRoom = pendingRoom;
       const adapter = await pendingRoom;
       if (!this.current(generation, null)) return;

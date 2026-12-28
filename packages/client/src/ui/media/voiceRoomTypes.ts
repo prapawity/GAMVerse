@@ -65,7 +65,8 @@ export interface VoiceSessionDependencies<R extends VoiceRoom> {
   /** Somebody else owns the shared screen (`share/screenShare.ts`): the session never keeps, stops or announces it. */
   screenElsewhere?: boolean;
   previousTeardown?: Promise<void>;
-  createRoom(): Promise<VoiceRoomAdapter<R>>;
+  /** `everyServer`: also ask the public servers that tell a browser its own address (see `voiceIceServers.ts`). */
+  createRoom(everyServer: boolean): Promise<VoiceRoomAdapter<R>>;
   fetchToken(target: VoiceTarget, signal: AbortSignal): Promise<{ url: string; token: string } | null>;
   schedule?: Schedule;
   random?(): number;

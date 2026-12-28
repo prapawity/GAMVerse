@@ -253,14 +253,15 @@ test("a ticket request that hangs is given up and asked again", async () => {
   session.setTarget(target); await flush(); assert.equal(timers[0]!.delay, VOICE_TICKET_LIMIT_MS); timers.shift()!.callback(); await flush(); timers.shift()!.callback(); await flush(); assert.equal(asked, 2); await session.dispose();
 });
 test("the session says why there is no voice: the network blocks it, or the voice server does not answer", async () => {
-  const pathTimedOut = ConnectionError.internal("could not establish pc connection"); const states: VoiceSessionState[] = []; const rooms: FakeRoom[] = []; const timers: (() => void)[] = [];
-  const session = new VoiceRoomSession({ createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return { ...adapter(room), pathTimedOut: error => error === pathTimedOut }; }, fetchToken: async () => ({ url: "wss://fixture", token: "t" }),
+  const pathTimedOut = ConnectionError.internal("could not establish pc connection"); const states: VoiceSessionState[] = []; const rooms: FakeRoom[] = []; const everyServer: boolean[] = []; const timers: (() => void)[] = [];
+  const session = new VoiceRoomSession({ createRoom: async every => { everyServer.push(every); const room = new FakeRoom(); rooms.push(room); return { ...adapter(room), pathTimedOut: error => error === pathTimedOut }; }, fetchToken: async () => ({ url: "wss://fixture", token: "t" }),
     schedule: callback => { timers.push(callback); return () => { const index = timers.indexOf(callback); if (index >= 0) timers.splice(index, 1); }; } }, { stateChanged: state => states.push(state) });
   session.setTarget(target); await flush(); assert.equal(states.at(-1)?.problem, null);
   // The library announces the end of the room first and gives the reason afterwards.
   rooms[0]!.emitSignalConnected(); rooms[0]!.emitDisconnected(DisconnectReason.UNKNOWN_REASON); rooms[0]!.connection.reject(pathTimedOut); await flush(); assert.equal(states.at(-1)?.problem, "blocked");
   timers.pop()!(); await flush(); assert.equal(states.at(-1)?.problem, "blocked", "it stays while the next try runs"); rooms[1]!.connection.reject(new Error("refused")); await flush(); assert.equal(states.at(-1)?.problem, "noAnswer");
-  timers.pop()!(); await flush(); rooms[2]!.ready(); await flush(); assert.deepEqual([states.at(-1)?.connected, states.at(-1)?.problem], [true, null]); await session.dispose();
+  timers.pop()!(); await flush(); rooms[2]!.ready(); await flush(); assert.deepEqual([states.at(-1)?.connected, states.at(-1)?.problem], [true, null]);
+  assert.deepEqual(everyServer, [false, true, true], "once the way did not open, later tries may ask every server"); await session.dispose();
 });
 test("mute intent is kept across a switch; controls during join are queued", async () => {
   const f = fixture(); await join(f); await f.session.setMuted(false); f.session.setTarget({ ...target, id: "B" }); await flush(); f.rooms[1]!.ready(); await flush();

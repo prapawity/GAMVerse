@@ -824,7 +824,7 @@ export function OfficeApp() {
       parts: voiceParts,
       dependencies: {
         initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
-        createRoom: async () => watchJoin(await createVoiceRoom(), voiceProblems(endpoint)),
+        createRoom: async everyServer => watchJoin(await createVoiceRoom(everyServer), voiceProblems(endpoint)),
         fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
       },
       askForPlace: () => roomRef.current?.send("request-spatial-state"),

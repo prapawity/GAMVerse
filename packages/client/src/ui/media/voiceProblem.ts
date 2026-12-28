@@ -20,15 +20,19 @@ export class VoiceTries {
   private stage: VoiceStage = "ticket";
   private pathFailures = 0;
   private hasWorked = false;
+  private pathFailed = false;
   reached(stage: VoiceStage): void {
     this.stage = stage;
     if (stage !== "joined") return;
     this.hasWorked = true;
     this.pathFailures = 0;
   }
+  /** The short way did not open once in this session: every later try may use all servers that help to find a way. */
+  get needsEveryServer(): boolean { return this.pathFailed; }
   get joined(): boolean { return this.stage === "joined"; }
   failed(pathTimedOut: boolean): VoiceProblem {
     const { stage } = this;
+    if (stage === "path") this.pathFailed = true;
     this.pathFailures = stage === "path" && pathTimedOut ? this.pathFailures + 1 : 0;
     this.stage = "ticket";
     return voiceProblem({ stage, pathTimedOut, pathFailures: this.pathFailures, hasWorked: this.hasWorked });

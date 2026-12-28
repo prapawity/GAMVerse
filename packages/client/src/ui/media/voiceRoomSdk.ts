@@ -1,5 +1,6 @@
 import { mediaPublishDefaults, pictureDensity } from "./mediaPublishDefaults";
 import type { Room } from "livekit-client";
+import { askNoPublicStun } from "./voiceIceServers";
 import type { VoicePath } from "./voicePath";
 import type { VoiceRoomAdapter } from "./voiceRoomTypes";
 import { isVoiceDeniedStatus } from "./voiceToken";
@@ -42,7 +43,7 @@ function voicePath(room: Room): VoicePath {
   };
 }
 
-export async function createVoiceRoom(): Promise<VoiceRoomAdapter<Room>> {
+export async function createVoiceRoom(everyServer: boolean): Promise<VoiceRoomAdapter<Room>> {
   const { Room, RoomEvent, ConnectionError, ConnectionErrorReason, DisconnectReason, VideoPreset } = await import("livekit-client");
   const devices = readMediaDevicePreferences();
   const room = new Room({
@@ -52,6 +53,7 @@ export async function createVoiceRoom(): Promise<VoiceRoomAdapter<Room>> {
     stopLocalTrackOnUnpublish: false,
     ...mediaDeviceCaptureDefaults(devices),
   });
+  if (!everyServer) askNoPublicStun(room);
   return {
     room,
     path: voicePath(room),

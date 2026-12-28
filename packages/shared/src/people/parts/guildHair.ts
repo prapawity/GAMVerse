@@ -17,7 +17,7 @@ export const GUILD_HAIR_SHAPES: Record<typeof GUILD_HAIR[number], HairShape> = {
   windsweep: {
     crown: 24, puff: 2.1, notch: 3, whorl: [0.65, 0],
     fringe: [[-0.54, 10, 0], [0.1, 13, 0.05], [0.6, 18], [1, 14]],
-    around: [[1.5, 9], [2.2, 6], [3.1, 3], [4, 4]],
+    around: [[1.5, 12], [2.2, 11], [3.1, 3], [4, 4]],
     more: ({ strand }) => {
       for (let i = 0; i < 4; i++) {
         const y = 11 + 3 * i;
@@ -29,10 +29,10 @@ export const GUILD_HAIR_SHAPES: Record<typeof GUILD_HAIR[number], HairShape> = {
   crescent: {
     crown: 25, puff: 1.35, waves: 0.6, notch: 2, whorl: [-0.48, -0.32],
     fringe: [[-0.56, 14], [0.18, 14], [0.67, 13], [1, 10]],
-    around: [[1.24, -4], [1.6, 8], [2.2, 0], [3.1, -6], [4, -8]],
+    around: [[1.24, 12], [1.6, 12], [2.2, 0], [3.1, -6], [4, -8]],
     more: ({ strand }) => {
       strand([[-0.25, 24, -0.1], [-0.66, 28, 0.05], [-0.28, 31, 0.14], [0.35, 28, 0.17]], 1.8, 0.45);
-      for (const side of [-1, 1]) strand([[side, 13, 0.5], [side * 1.13, 2, 0.46], [side * 0.9, -6, 0.57]], 2.3, 0.6);
+      for (const side of [-1, 1]) strand([[side, 13, 0.14], [side * 1.13, 2, 0.1], [side * 0.9, -6, 0.21]], 2.3, 0.6);
     },
   },
   "split-tail": {

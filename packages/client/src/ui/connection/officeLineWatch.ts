@@ -1,4 +1,4 @@
-import { LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS } from "@gammyverse/shared";
+import { LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS } from "@gammyverse/shared/officeProtocol";
 
 /** After sleep or a change of network the old line is probably dead, so the first question waits less. */
 export const LINE_WAKE_ANSWER_LIMIT_MS = 4_500;

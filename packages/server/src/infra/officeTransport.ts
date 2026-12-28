@@ -1,4 +1,7 @@
-import { WebSocketTransport } from "@colyseus/ws-transport";
+import type { IncomingMessage } from "node:http";
+import { WebSocketTransport, type TransportOptions, type WebSocketClient } from "@colyseus/ws-transport";
+import { OFFICE_CLIENT_FRAME_BYTES, OFFICE_SOCKET_PATH } from "@gammyverse/shared/officeProtocol";
+import { OfficeSockets } from "../offices/protocol/officeSocket.js";
 
 type Line = { pingCount?: number; on(event: "message", listener: () => void): unknown };
 
@@ -8,8 +11,17 @@ export function countMessagesAsLife(line: Line) {
 }
 
 export class OfficeTransport extends WebSocketTransport {
-  constructor(...options: ConstructorParameters<typeof WebSocketTransport>) {
-    super(...options);
-    this.wss.on("connection", line => countMessagesAsLife(line as Line));
+  constructor(options: TransportOptions = {}, enabled: (officeId: string) => boolean = () => false) {
+    super({ maxPayload: OFFICE_CLIENT_FRAME_BYTES, ...options });
+    const offices = new OfficeSockets(enabled);
+    // Share the upgrade listener, frame limit, heartbeat, client set and shutdown. Dispatch exactly once.
+    this.wss.off("connection", this.onConnection);
+    this.wss.on("connection", (line: WebSocketClient["ref"] & { pingCount: number }, request: IncomingMessage) => {
+      countMessagesAsLife(line);
+      if (request.url !== OFFICE_SOCKET_PATH) return this.onConnection(line, request);
+      line.pingCount = 0;
+      line.on("pong", () => { line.pingCount = 0; });
+      offices.accept(line, request);
+    });
   }
 }

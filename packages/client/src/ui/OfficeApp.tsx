@@ -83,9 +83,9 @@ import type { RoomPlan } from "./editing/roomDraft";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
-import type { OfficeConnection } from "../connection/officeConnection";
+import type { OfficeConnection, OfficeConnectionState } from "../connection/officeConnection";
 import { createOfficeClient } from "./connection/officeSdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, type OfficeState, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -160,7 +160,7 @@ import { unlockMovementAudio } from "../audio/movementSounds";
 import { onNoiseFilterLost, setNoiseReduction } from "../audio/noiseReduction";
 import { createNoiseReductionControls } from "./media/noiseReductionControl";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL } from "./connection/officeReconnection";
-import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
+import { endOfFailedJoin, joinInTime, officeLineEnded, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
 import { freshHttpLines } from "./connection/freshHttpLines";
 import { type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
@@ -1211,7 +1211,7 @@ export function OfficeApp() {
         setConnectionProblem(null);
 
         const signalClock = new SignalClock();
-        const applyState = (state: OfficeState) => {
+        const applyState = (state: OfficeConnectionState) => {
           const applyStartedAtMs = performance.now();
           const snapshot = playerSnapshots(state.players, localSessionIdRef.current, nearbySessionIdsRef.current, signalClock);
           playersRef.current = snapshot;
@@ -1487,7 +1487,7 @@ export function OfficeApp() {
           roomRef.current = null;
           setMapEditLockRequestPending(false);
           // An open editor stays open with its work. The new line asks for the right to edit again (see below).
-          officeLost(endOfClose(code), messageOfClose(code, reason));
+          officeLineEnded(rejoin, code, reason, officeLost);
         });
         // The server closes the line after an error, so onLeave decides what happens next.
         room.onError((code, message) => console.info("office.connection.error", { roomId: room.roomId, code, message }));

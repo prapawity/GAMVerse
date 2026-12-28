@@ -14,13 +14,15 @@ import { startVoiceServerWatch } from "../media/voiceServerWatch.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
 import { defineServer, matchMaker } from "@colyseus/core";
 import { OFFICE_MAP_PATH, isOfficeId } from "@gammyverse/shared";
+import { OFFICE_PREFERENCE_PATH, OFFICE_PROTOCOL_VERSION } from "@gammyverse/shared/officeProtocol";
+import { officeProtocolPreference } from "../offices/protocol/preference.js";
 import { OfficeTransport } from "../infra/officeTransport.js";
 import { officeMapFileEndpoint } from "./officeMapFileEndpoint.js";
 import { RealtimeStop } from "./realtimeStop.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { getRecentServerErrorCount, logServerError, logServerEvent } from "../infra/logger.js";
 import { hasValidInternalServiceToken } from "../infra/internalServiceAuth.js";
-import { OFFICE_JOIN_METHODS } from "../offices/officeAdmission.js";
+import { OFFICE_JOIN_METHODS, readOfficeCapacity } from "../offices/officeAdmission.js";
 import { OfficeRoom, closeOfficeRooms, kickAccountFromOffices, officeRoomDefinition } from "../offices/OfficeRoom.js";
 import { jsonBodyParser, originGuard, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse } from "../http/middleware.js";
 
@@ -35,8 +37,9 @@ const voiceRemoval = createVoiceRemoval("realtime");
 const voiceServer = startVoiceServerWatch();
 const stop = new RealtimeStop(() => OfficeRoom.connectedPeople());
 matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
+const officeProtocol = officeProtocolPreference(process.env.OFFICE_PROTOCOL, readOfficeCapacity().seats);
 const server = defineServer({
-  transport: new OfficeTransport(),
+  transport: new OfficeTransport({}, officeProtocol),
   rooms: { office: officeRoomDefinition },
   devMode: process.env.NODE_ENV !== "production",
   beforeListen: async () => { await initializeDatabase(); await databaseIsReady(); startDiagnostics("realtime"); voiceRemoval.begin(); },
@@ -101,7 +104,11 @@ const server = defineServer({
     // "kick" is the older name. Both read the membership again: a changed role stays connected, a removed person does not.
     app.post(["/internal/members/recheck", "/internal/members/kick"], memberRecheckEndpoint(serviceToken, OfficeRoom.recheckMember));
     app.post("/internal/members/bookings", memberRecheckEndpoint(serviceToken, OfficeRoom.tellAboutBookings));
-      app.get(`${OFFICE_MAP_PATH}/:officeId`, officeMapFileEndpoint((officeId, token) => OfficeRoom.mapForPersonInside(officeId, token)));
+    app.get(`${OFFICE_PREFERENCE_PATH}/:officeId`, (request: AuthRequest, response: AuthResponse) => {
+      response.setHeader("Cache-Control", "no-store");
+      response.json({ version: officeProtocol(request.params.officeId) ? OFFICE_PROTOCOL_VERSION : 0 });
+    });
+    app.get(`${OFFICE_MAP_PATH}/:officeId`, officeMapFileEndpoint((officeId, token) => OfficeRoom.mapForPersonInside(officeId, token)));
       app.post("/media/spotlight-token", spotlightTokenEndpoint);
       app.post("/media/meeting-token", conversationTokenEndpoint("meeting"));
       app.post("/media/private-token", conversationTokenEndpoint("private"));

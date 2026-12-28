@@ -1,12 +1,12 @@
 import {
   KENNEY_BLASTER_IDS,
   USER_STATUSES,
-  type PlayerState,
   type KenneyBlasterId,
   type KenneyPetId,
   type KenneyVehicleId,
   type UserStatus,
 } from "@gammyverse/shared";
+import type { OfficePerson } from "@gammyverse/shared/officeProtocol";
 import type { SignalClock } from "../../world/people/signalClock";
 import type { FigureId } from "../characters/figureDetails";
 
@@ -49,7 +49,7 @@ export type PlayerSnapshot = {
 };
 
 /** Keep incomplete schema updates out of React and use coarse markers outside detailed visibility. */
-export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: SignalClock): PlayerSnapshot | null {
+export function playerSnapshot(entry: OfficePerson, nearby: boolean, clock: SignalClock): PlayerSnapshot | null {
   const hasDetailedPosition = entry.hasDetailedPosition === true;
   const x = hasDetailedPosition ? entry.x : entry.markerX;
   const z = hasDetailedPosition ? entry.z : entry.markerZ;
@@ -105,7 +105,7 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
 
 /** Read one schema update together, preserving the local-player gate for nearby metadata. */
 export function playerSnapshots(
-  players: Iterable<[string, PlayerState]> & { get(sessionId: string): PlayerState | undefined },
+  players: Iterable<[string, OfficePerson]> & { get(sessionId: string): OfficePerson | undefined },
   localSessionId: string | null,
   nearbySessionIds: ReadonlySet<string>,
   clock: SignalClock,

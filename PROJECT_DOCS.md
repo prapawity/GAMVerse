@@ -199,7 +199,11 @@ The server validates map dimensions, counts, allowlisted assets, entrances, spaw
 
 ### Realtime and media
 
-The browser uses `packages/client/src/connection/officeConnection.ts` for live state, messages and connection events. Only `ui/connection/officeSdk.ts` imports the Colyseus SDK. It keeps one adapter per room across drops and returns, so a reconnect keeps the same subscriptions and voice session. Joining a new room after a restart creates a new connection.
+The browser uses `packages/client/src/connection/officeConnection.ts` for live state, messages and connection events. Only `ui/connection/officeSdk.ts` imports the Colyseus SDK. Both that adapter and `officeSocket.ts` keep one connection across drops and returns, so a reconnect keeps the same subscriptions and voice session. Joining a new room after a restart creates a new connection.
+
+Realtime reads `OFFICE_PROTOCOL` at startup. Its uncached `GET /media/office-protocol/<officeId>` selects Colyseus by default (0) or version 1 (1). A failed lookup or opening falls back to Colyseus. The browser accepts a room refusal on either line. At `/office-socket`, `offices/protocol/officeSocket.ts` passes the upgrade headers to the same matchmaker and connects an adapter to the reserved seat in the same Node room. Room admission, input limits, session replacement, moderation and simulation remain common. The adapter uses a one-use return ticket bound to the cookie and seat. Return gets a new full state and ticket. A stale ticket (410, close 4015) starts a fresh join with the same tab and `comeback` immediately.
+
+`packages/shared/src/officeProtocol/` defines the wire contract. Each binary WebSocket message starts with version and kind bytes. Controls and infrequent events use UTF-8 JSON. Full state and patches use per-observer player slots, field masks and little-endian values. Only the room's spatial view grants the detailed fields. Positions round to IEEE 754 binary32, movement intent stays binary64 and sequence numbers are unsigned 32-bit. The movement frame carries intent and optional fields in flag order. `rust/office-protocol.json` pairs example bytes with their decoded meanings, including refusals and invalid frames.
 
 `offices/personSignals.ts` handles the room messages `gesture` and `thing`. Each takes a catalog ID in `{ id }`, or an empty ID to stop or put the item down. Shared validators check both catalogs. The room limits requests per person and writes `gestureId`, `gestureStartedAtMs` and `handThingId` on the sender’s player. The server time distinguishes a repeated gesture from the previous one. These fields last only for the room session. Online players may switch directly between dancing and gestures. Walking ends a looping gesture, and clearing an item or gesture works even immediately after choosing it.
 
@@ -485,9 +489,11 @@ production gaps (backups, alerts, voice over real networks) come first. Each pha
    through a test connection. The same scenarios must pass on the Rust server. Running them requires a loopback listener.
 3. Done. Only `ui/connection/officeSdk.ts` imports `@colyseus/sdk` in the browser. The rest uses `OfficeConnection`.
    Tests check this boundary, connection identity, live state, subscriptions and cleanup.
-4. A message format of our own with a version, described in `shared`, first spoken by the Node server. There is no official Colyseus
-   server in Rust, and copying its state encoding would tie us to the inner workings of each release. The browser moves to the
-   new format while the old server is there to go back to.
+4. Implemented locally. Node speaks office protocol v1 and Colyseus in one office. Colyseus remains the default.
+   `pnpm --filter @gammyverse/shared protocol:corpus` regenerates the Rust examples checked by shared tests.
+   The 60 s replay with 140 moving people measured 39,297 B/s per connection on v1 and 44,781 B/s on Colyseus,
+   including inputs and state. In-memory contracts passed. Loopback tests and a two-browser Compose check remain
+   before rollout, including oversized messages, stalled receivers and live voice continuity.
 5. The Rust server in slices, each behind the tests of phase 2: joining, sessions and reconnecting; movement, seats and vehicles;
    route search, journeys and following; conversations, private rooms and LiveKit grants; desks, chat, booking and maps.
    The API sends it the finished blockers of a map, so that the catalogue is not copied.

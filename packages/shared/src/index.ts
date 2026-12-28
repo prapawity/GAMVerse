@@ -47,7 +47,7 @@ export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMe
 export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { terrainBlockers } from "./surfaces/terrainBlockers.js";
-import { isMovementSequence, type MovementInput } from "./inputDelivery.js";
+import { type MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
 import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFootprint } from "./roomLayout.js";
@@ -619,21 +619,7 @@ export function movePlayer(
   return { x, z };
 }
 
-export function isValidMovementInput(value: unknown): value is MovementInput {
-  if (typeof value !== "object" || value === null) return false;
-  const input = value as Record<string, unknown>;
-  return (
-    typeof input.x === "number" &&
-    Number.isFinite(input.x) &&
-    typeof input.z === "number" &&
-    Number.isFinite(input.z) &&
-    Math.abs(input.x) <= 1 &&
-    Math.abs(input.z) <= 1 &&
-    (input.sprint === undefined || typeof input.sprint === "boolean") &&
-    (input.moveSeq === undefined || (isMovementSequence(input.moveSeq) && input.moveSeq > 0)) &&
-    (input.facingYaw === undefined || (typeof input.facingYaw === "number" && Number.isFinite(input.facingYaw)))
-  );
-}
+export { isValidMovementInput } from "./movementInput.js";
 
 export * from "./accountUsername.js";
 export * from "./entryRefusal.js";

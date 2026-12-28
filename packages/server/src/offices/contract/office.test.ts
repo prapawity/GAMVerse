@@ -3,16 +3,22 @@ import test, { after } from "node:test";
 import { startOfficeServer } from "./officeServer.js";
 import { roomPropSeatReference, type ConversationSnapshot, type JourneyStatus, type PrivateZoneAccessSnapshot, type PrivateZoneResult } from "@gammyverse/shared";
 import { type Connection, type Office, type Person, observe } from "./connection.js";
+import type { TestConnection, SocketTestConnection } from "./socketConnection.js";
+import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "../messageLimit.js";
 
-const server = await startOfficeServer();
-after(() => server?.stop());
+const fixture = await startOfficeServer();
+const server = fixture.listeningOnLoopback ? fixture : undefined;
+after(() => fixture.stop());
 
 const SCENARIO_LIMIT_MS = 40_000;
-function scenario(name: string, run: (office: Office) => Promise<void>) {
-  test(name, { timeout: SCENARIO_LIMIT_MS }, async t => {
-    if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
-    await run(server.office(t));
-  });
+function scenario(name: string, run: (office: Office) => Promise<void>, requiresSocket = false) {
+  for (const line of ["colyseus", "office-v1"] as const) {
+    if (!server && !requiresSocket) test(`${line} in memory: ${name}`, { timeout: SCENARIO_LIMIT_MS }, t => run(fixture.office(t, line)));
+    test(`${line}: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+      if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
+      await run(server.office(t, line));
+    });
+  }
 }
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
@@ -161,6 +167,17 @@ scenario("office chat and reaction reach another connected person", async office
   assert.deepEqual(await bob.message("reaction"), { sessionId: alice.id, emoji: "👍" });
 });
 
+scenario("a bystander receives office chat but never another person's direct message", async office => {
+  const sender = await office.join("writer");
+  const recipient = await office.join("reader");
+  const bystander = await office.join("other");
+  sender.send("chat", { scope: "dm", text: "private", targetUsername: "reader" });
+  assert.equal((await recipient.message<{ text: string }>("chat-message")).text, "private");
+  // WebSockets preserve order. A leaked DM would precede the public message in this inbox.
+  recipient.send("chat", { scope: "office", text: "public" });
+  assert.equal((await bystander.message<{ text: string }>("chat-message")).text, "public");
+});
+
 scenario("a dropped connection returns to its place and can move again", async office => {
   const alice = await office.join("alice", { x: -6, z: 3 });
   const bob = await office.join("bob", { x: -8, z: 3 });
@@ -184,4 +201,111 @@ scenario("a changed map reaches a person inside and moves them clear of a new wa
   const update = await alice.message<{ configVersion: number; config: { layout: { walls: unknown[] } } }>("office-map", m => m.configVersion === 2);
   assert.equal(update.config.layout.walls.length, 2);
   await untilPerson(alice, "clear of the wall", p => p.worldVersion > worldVersion && Math.abs(p.x + 3) > 0.3);
+});
+
+// Distinct accounts keep both runs under the real 30-joins-per-account limit.
+scenario("wrong Origin and missing sign-in cookie are refused before joining", async office => {
+  await assert.rejects(office.join("ann", undefined, false, { origin: "https://untrusted.invalid" }), { code: 403 });
+  await assert.rejects(office.join("ann", undefined, false, { noCookie: true }), { code: 401 });
+});
+
+scenario("a stale return ticket is refused without replacing the live session", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as TestConnection;
+  await assert.rejects(alice.staleReturn(), error => {
+    const code = (error as { code?: number }).code;
+    return code === 410 || code === 524;
+  });
+  alice.send("input", { x: 0, z: 1, moveSeq: 93 });
+  await untilPerson(alice, "original session still moves", p => p.lastMoveSeq === 93 && p.z > 3);
+});
+
+scenario("oversized frames close only their sender and another person can still move", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.raw(new Uint8Array(128 * 1024));
+  assert.equal((await alice.closed()).code, 1009);
+  bob.send("input", { x: 0, z: 1, moveSeq: 94 });
+  await untilPerson(bob, "healthy line survives oversized frame", p => p.lastMoveSeq === 94 && p.z > 3);
+}, true);
+
+scenario("flooding closes only the sender and leaves the room usable", async office => {
+  const alice = await office.join("ann");
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  for (let index = 0; index < OFFICE_MAX_MESSAGES_PER_SECOND_COUNT + 50; index++) {
+    alice.send("input", { x: 0, z: 0, moveSeq: index + 1 });
+  }
+  assert.equal((await alice.closed()).code, 4002);
+  bob.send("input", { x: 0, z: 1, moveSeq: 95 });
+  await untilPerson(bob, "healthy line survives flood", p => p.lastMoveSeq === 95 && p.z > 3);
+});
+
+scenario("a receiver that stops reading is dropped while another person keeps moving", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.pauseReading();
+  try {
+    // The fixture shortens the transport heartbeat to 250 ms. Pausing reads also prevents automatic pong replies.
+    await new Promise(resolve => setTimeout(resolve, 1_250));
+  } finally { alice.resumeReading(); }
+  assert.equal((await alice.closed()).code, 1006);
+  bob.send("input", { x: 0, z: 1, moveSeq: 96 });
+  await untilPerson(bob, "healthy line survives stuck receiver", p => p.lastMoveSeq === 96 && p.z > 3);
+}, true);
+
+function transportScenario(name: string, run: (office: Office) => Promise<void>, line: "colyseus" | "office-v1" = "office-v1") {
+  if (!server) test(`in memory: ${name}`, { timeout: SCENARIO_LIMIT_MS }, t => run(fixture.office(t, line)));
+  test(name, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
+    await run(server.office(t, line));
+  });
+}
+
+transportScenario("different lines in one office see movement, conversation and chat", async office => {
+  const alice = await office.join("ann", { x: -13, z: 10 }, false, { line: "colyseus" });
+  const bob = await office.join("bill", { x: -12, z: 10 }, false, { line: "office-v1" });
+  const conversation = await alice.message<ConversationSnapshot>("conversation-snapshot", m => m.conversation?.kind === "proximity");
+  assert.deepEqual(conversation.conversation!.members.map(member => member.username).sort(), ["ann", "bill"]);
+  await bob.message<ConversationSnapshot>("conversation-snapshot", m => m.conversation?.id === conversation.conversation!.id);
+  alice.send("input", { x: 0, z: 1, moveSeq: 97 });
+  await untilPerson(bob, "new line sees old line walking", p => p.z > 10, alice.id);
+  bob.send("input", { x: 0, z: 1, moveSeq: 98 });
+  await untilPerson(alice, "old line sees new line walking", p => p.z > 10, bob.id);
+  alice.send("chat", { scope: "office", text: "from old" });
+  assert.equal((await bob.message<{ text: string }>("chat-message")).text, "from old");
+  bob.send("chat", { scope: "office", text: "from new" });
+  assert.equal((await alice.message<{ text: string }>("chat-message", m => m.text === "from new")).text, "from new");
+});
+
+transportScenario("office-v1 rejects malformed binary frames without affecting another member", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.raw(new Uint8Array([255, 0, 0]));
+  assert.equal((await alice.closed()).code, 1002);
+  bob.send("input", { x: 0, z: 1, moveSeq: 99 });
+  await untilPerson(bob, "healthy line survives malformed frame", p => p.lastMoveSeq === 99 && p.z > 3);
+});
+
+
+transportScenario("colyseus ignores an unknown opcode and keeps valid messages working", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as TestConnection;
+  const bob = await office.join("bill");
+  alice.raw(new Uint8Array([255, 0, 0]));
+  alice.send("input", { x: 0, z: 1, moveSeq: 100 });
+  await untilPerson(bob, "valid input still works after unknown opcode", p => p.lastMoveSeq === 100 && p.z > 3, alice.id);
+}, "colyseus");
+
+transportScenario("office-v1 rejects a valid ticket with another sign-in cookie", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as SocketTestConnection;
+  await assert.rejects(alice.wrongCookieReturn(), { code: 410 });
+  alice.send("input", { x: 0, z: 1, moveSeq: 101 });
+  await untilPerson(alice, "failed ticket theft leaves owner able to return", p => p.lastMoveSeq === 101 && p.z > 3);
+});
+
+transportScenario("office-v1 rotates a used return ticket and refuses its reuse", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as SocketTestConnection;
+  const id = alice.id;
+  await assert.rejects(alice.reuseReturnTicket(), { code: 410 });
+  assert.equal(alice.id, id);
+  alice.send("input", { x: 0, z: 1, moveSeq: 102 });
+  await untilPerson(alice, "current return ticket remains active", p => p.lastMoveSeq === 102 && p.z > 3);
 });

@@ -60,7 +60,8 @@ import { APP_VERSION, BOOKING_NOTICES_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED
 import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
-import { defineRoom, Protocol, ProtocolModifier, Room, type AuthContext, type Client, type ISendOptions } from "@colyseus/core";
+import { OfficeRoomTransport, abandonedJoin, measureOfficeFrames } from "./protocol/roomTransport.js";
+import { defineRoom, type AuthContext, type Client } from "@colyseus/core";
 import { RouteWorkLimiter } from "./routeWorkBudget.js";
 import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
@@ -103,7 +104,7 @@ const officeRooms = new OfficeRoomDirectory<OfficeRoom>();
 const joinQueries = { account: getSession, officeRole: getOfficeRole };
 const admission = createOfficeAdmission({ ...joinQueries, rooms: officeRooms });
 
-export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }> {
+export class OfficeRoom extends OfficeRoomTransport {
   private conversations?: SpatialConversations;
   private privacy?: PrivateConversations;
   private conversationActions?: ConversationActions;
@@ -365,7 +366,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (database) this.accessCheck.start();
   }
 
-  /** Runs on the plain HTTP request, before a seat is given. */
+  /** Both opening paths call the same matchmaker before a seat is given. */
   static async onAuth(_token: string, options: unknown, context: AuthContext) { return admission(options, context); }
 
   /** Runs when the socket opens. A seat can be a minute old by then, so access is read again. */
@@ -374,7 +375,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       now: () => performance.now(), readAccess: () => readJoinAccess(options, context.headers, joinQueries),
       officeId: () => this.officeId, identity: liveKitIdentity, markUserActive, markOfficeActive,
       loadAvailability: (name, maintainer) => this.availability?.load(name, maintainer),
-      shuttingDown: () => this.shuttingDown, places: this.places, people: () => this.state.players.entries(),
+      shuttingDown: () => this.shuttingDown || abandonedJoin(client), places: this.places, people: () => this.state.players.entries(),
       security: this.sessionSecurity, checked: (id, askedAtMs) => this.accessCheck.good(id, askedAtMs),
       replace: (id, username) => this.replaceSession(id, client, username), refuse: refuseJoin,
     });
@@ -406,13 +407,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   onJoin(client: Client, options: unknown, auth: ArrivingPerson & { mediaIdentity: string }) {
-    const rawSend = client.raw.bind(client);
-    client.raw = (data: Uint8Array | Buffer, options?: ISendOptions, callback?: (error?: Error) => void) => {
-      const protocol = (data[0] ?? 0) & ~(ProtocolModifier.TIMED | ProtocolModifier.UNRELIABLE);
-      const kind = protocol === Protocol.ROOM_STATE_PATCH ? "patch" : protocol === Protocol.ROOM_STATE ? "snapshot" : "other";
-      realtimeRuntimeMetrics.recordOutboundFrame(data.byteLength, kind);
-      rawSend(data, options, callback);
-    };
+    measureOfficeFrames(client);
     const spawn = arrivalSpawn(client.sessionId, auth.username, options, this.state.players.entries(), () => this.zoneAccess.world(client.sessionId, this.world), this.placeToTakeOver);
     if (!spawn) {
       this.sessionSecurity.finish(auth.username, client.sessionId);
@@ -486,6 +481,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   onReconnect(client: Client) {
+    measureOfficeFrames(client);
     const username = this.usernamesBySessionId.get(client.sessionId);
     return restoreOfficeSession(client.sessionId, username, {
       security: this.sessionSecurity, players: this.state.players, grace: this.connectionGrace,

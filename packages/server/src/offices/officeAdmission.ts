@@ -33,12 +33,17 @@ export interface JoinQueries {
   officeRole(username: string, officeId: string, maintainer: boolean): Promise<string | null>;
 }
 
-/** Who wants to enter which office. Only the session cookie says who; the office role is read again every time. */
-export async function readJoinAccess(options: unknown, headers: Headers, queries: JoinQueries) {
+export function officeCookie(headers: Headers) {
   const allowedOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map(value => value.trim());
   const origin = headers.get("origin");
   if (!origin || !allowedOrigins.includes(origin)) throw refuseJoin("access", "Origin is not allowed.");
   const token = (headers.get("cookie") ?? "").split(";").map(part => part.trim()).find(part => part.startsWith(SESSION_COOKIE_PREFIX))?.slice(SESSION_COOKIE_PREFIX.length);
+  return token;
+}
+
+/** Who wants to enter which office. Only the session cookie says who; the office role is read again every time. */
+export async function readJoinAccess(options: unknown, headers: Headers, queries: JoinQueries) {
+  const token = officeCookie(headers);
   const session = token ? await queries.account(token) : null;
   if (!token || !session) throw refuseJoin("signIn", "Authentication required. Please sign in.");
   if (!session.characterId) throw refuseJoin("access", "Choose your character before entering the office.");

@@ -36,6 +36,8 @@ The public request endpoint returns the same accepted response for recognized an
 
 The active transporter list in `transporters.ts` supplies 20 creature mounts. The server checks proximity, occupancy and the catalog before boarding. Legacy models remain readable for saved layouts. Run `pnpm --filter @gammyverse/shared props:templates` after changing template assets to refresh the placement menus. Double-click journeys carry a boolean intent and the server applies the speed multiplier only to accepted place routes. Sword waves are cosmetic and do not extend the server-validated melee range.
 
+The 2D and 3D renderers share articulated creature parts and gait calculations in `world/vehicles/creatureMotion.ts`. The client samples rendered displacement to move the legs and saddle together. Each parked mount has its own idle phase. The 2D renderer caches a limited set of poses outside the static scene. The 3D renderer reuses each species' geometry with independent joint transforms per instance. Animation never changes the movement or collision state.
+
 ### Product
 
 GAMVerse is a browser-based virtual office. Users register or sign in, create or join offices, move through a shared campus, claim private workrooms, enter meeting and social spaces, and use zone- or proximity-scoped media. Office owners and admins can edit map geometry; office members can edit props and their interactions. The fixed-angle oblique 2.5D play view is selected explicitly or at the campus zoom threshold; map clicks request server-authoritative on-foot auto-movement. 3D and 2.5D display decisions do not change the server-owned world state.
@@ -484,7 +486,7 @@ then things to click, then the ground. Nothing is told by colour alone.
 8. Split the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`). Rust realtime work has started separately behind the same tests.
 
 ### Character and world improvements
-- The character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
+- The character picker groups GAMVerse's own cast by its eight guilds of ten. The supplied roster maps stable preset IDs to ten series of ten voxel looks and their Dance actions. Both views use the same move definitions. Aircraft rise visually when occupied and pets have additional species features.
 - Each member of the cast has a named dance of their own. The names are new; let the movements follow them (a fillet, a waltz, a snow-plough arc), one guild at a time.
 - Verify representative 2D/3D visuals and multiplayer behaviour; preserve current maps and account selections.
 

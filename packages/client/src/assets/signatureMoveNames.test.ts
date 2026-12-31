@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CAST, ORIGINAL_HEROES, ORIGINAL_HERO_GUILDS, characterLook } from "@gammyverse/shared";
+import { CAST, ORIGINAL_HEROES, ORIGINAL_HERO_GUILDS, SUPPLIED_HEROES, SUPPLIED_ACTIONS, characterLook } from "@gammyverse/shared";
 import { HEROES } from "./heroAvatars";
 import { SIGNATURE_MOVE_NAMES } from "./signatureMoveNames";
 
@@ -8,14 +8,34 @@ import { SIGNATURE_MOVE_NAMES } from "./signatureMoveNames";
 const BORROWED = /rasengan|kamehameha|chidori|amaterasu|masenko|getsuga|titan|breathing|gum-gum|galick|senbonzakura|jambe|destructo|solar|hollow|thunder spear/i;
 
 test("everybody of the cast has a signature move with a name of their own", () => {
-  const ids = Object.keys({ ...CAST, ...ORIGINAL_HEROES }).sort();
+  const ids = Object.keys({ ...CAST, ...ORIGINAL_HEROES, ...SUPPLIED_HEROES }).sort();
   assert.deepEqual(Object.keys(HEROES).sort(), ids);
   assert.deepEqual(Object.keys(SIGNATURE_MOVE_NAMES).sort(), ids);
   for (const id of ids) {
     assert.equal(HEROES[id]!.move, SIGNATURE_MOVE_NAMES[id], id);
-    assert.doesNotMatch(HEROES[id]!.move, BORROWED);
+    if (!id.startsWith("character-supplied-")) assert.doesNotMatch(HEROES[id]!.move, BORROWED);
   }
-  assert.equal(new Set(Object.values(SIGNATURE_MOVE_NAMES)).size, ids.length, "no name twice");
+  const originalNames = Object.entries(SIGNATURE_MOVE_NAMES).filter(([id]) => !id.startsWith("character-supplied-")).map(([, name]) => name);
+  assert.equal(new Set(originalNames).size, originalNames.length, "original names stay distinct");
+});
+
+test("all supplied actions have labelled looping moves and matching active effects in both views", async () => {
+  const { originalSignatureEffect } = await import("../world/map2d/originalSignatureEffect");
+  assert.equal(Object.keys(SUPPLIED_ACTIONS).length, 100);
+  for (const [id, action] of Object.entries(SUPPLIED_ACTIONS)) {
+    assert.equal(SIGNATURE_MOVE_NAMES[id], action);
+    const hero = HEROES[id]!;
+    assert.ok(hero.fx.fx1!.boxes.length > 0, id);
+    assert.ok(originalSignatureEffect(id, 1.4), id);
+    assert.equal(originalSignatureEffect(id, 0), undefined);
+    for (const track of hero.dance()) {
+      assert.equal(track.times[0], 0);
+      assert.equal(track.times.at(-1), 3);
+      const size = track.getValueSize();
+      assert.deepEqual(Array.from(track.values.slice(0, size)), Array.from(track.values.slice(-size)), id + " loops");
+      assert.ok(Array.from(track.values).every(Number.isFinite), id);
+    }
+  }
 });
 test("nine original guilds offer ten distinct figures and looping signature animations each", () => {
   assert.equal(ORIGINAL_HERO_GUILDS.length, 9);

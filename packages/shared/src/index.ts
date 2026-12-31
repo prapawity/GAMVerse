@@ -1,3 +1,4 @@
+import { SUPPLIED_IDS } from "./people/looks/suppliedRoster.js";
 export { findHouses, houseAt, buildingAt, indoorVoiceRoomAt, rectOf as houseRect, near as nearHouseEdge, WALL_REACH_M as HOUSE_WALL_REACH_M, type Rect as HouseRect, type House } from "./indoorRooms.js";
 export { VehicleCollisionIndex, vehiclePoseOverrides, type VehiclePose, type VehiclePoseSource } from "./vehicleCollisionIndex.js";
 export { ghostCollisionWorld } from "./ghostCollision.js";
@@ -145,6 +146,7 @@ export const KENNEY_CHARACTER_IDS = [
   "character-original-aerie-02", "character-original-aerie-03", "character-original-aerie-04",
   "character-original-aerie-05", "character-original-aerie-06", "character-original-aerie-07",
   "character-original-aerie-08", "character-original-aerie-09", "character-original-aerie-10",
+  ...SUPPLIED_IDS,
 ] as const;
 export type KenneyCharacterId = typeof KENNEY_CHARACTER_IDS[number];
 export const DEFAULT_CHARACTER_ID: KenneyCharacterId = "character-female-a";

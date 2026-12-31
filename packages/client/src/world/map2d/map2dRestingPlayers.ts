@@ -1,4 +1,5 @@
 import { creatureRiderHeightM } from "../vehicles/creatureRider";
+import { creatureSaddleOffsetM } from "../vehicles/creatureMotion";
 import { parseRoomPropSeatReference, roomPropDefinition, roomPropSeatAnchors, type RoomLayoutProp } from "@gammyverse/shared";
 import { HORSE_RIDER_ROOT_M } from "../mounts/horseFigure";
 import { horseBounceM } from "../mounts/horseGait";
@@ -11,7 +12,8 @@ export function map2dRestingPlayers(players: ReadonlyMap<string, Map2dPlayer>, p
     const saddle = creatureRiderHeightM(player.vehicleId);
     if (saddle) {
       rendered ??= new Map(players);
-      rendered.set(id, { ...player, renderElevationM: (player.renderElevationM ?? 0) + saddle });
+      const frame = player.creatureFrame;
+      rendered.set(id, { ...player, renderElevationM: (player.renderElevationM ?? 0) + saddle + creatureSaddleOffsetM(player.vehicleId!, frame?.phase ?? 0, frame?.moving ?? false) });
       continue;
     }
     if (player.ridingHorse) {

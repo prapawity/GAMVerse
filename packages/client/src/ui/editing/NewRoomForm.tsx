@@ -3,6 +3,7 @@ import { ROOM_PROP_CATALOG, ROOM_WALL_FINISHES, ROOM_WALL_MODEL_ASSETS, WALL_LOO
 import { personSettings } from "../../settings/browserSettings";
 import { speak } from "../frame/said";
 import { Button, Choice, Icon, Switch, TextField } from "../kit";
+import { IconButton } from "../kit/IconButton";
 import { thingName } from "../office/thingNames";
 import { PropThumbnail } from "../PropThumbnail";
 import { useWords } from "../words/useWords";
@@ -28,7 +29,7 @@ export function NewRoomForm({ layout, map, plan, onPlan, onBuild, onClose }: New
   const build = () => { const id = crypto.randomUUID(); onBuild(buildRoom(layout, plan, id), id); };
   const model = "asset" in wall ? WALL_MODELS.find((item) => item.asset === wall.asset) : undefined;
   return <section className="k-card editor-side" aria-labelledby="new-room-title">
-    <header><h2 id="new-room-title">{say("room.title", { width: plan.area.width, depth: plan.area.depth })}</h2><Button icon="close" word={say("close")} onPress={onClose} /></header>
+    <header><h2 id="new-room-title">{say("room.title", { width: plan.area.width, depth: plan.area.depth })}</h2><IconButton icon="close" word={say("close")} onPress={onClose} /></header>
     <div className="editor-side-body">
       <Choice nameShown look="short" name={say("room.kind")} value={plan.kind} answers={KINDS.map((value) => ({ value, word: say(`room.kind.${value}`) }))} onChoose={(kind) => change({ kind })} />
       <p>{say(`room.help.${plan.kind}`)}</p>

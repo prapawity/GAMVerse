@@ -1,4 +1,4 @@
-import { ORIGINAL_HERO_GUILDS } from "@gammyverse/shared";
+import { ORIGINAL_HERO_GUILDS, SUPPLIED_ACTIONS } from "@gammyverse/shared";
 
 const FLOURISHES = ["Oath", "Spiral", "Bloom", "Relay", "Lantern", "Crown", "Cascade", "Vault", "Beacon", "Reverie"];
 const THEMES = ["Ember", "Gale", "Twilight", "Moonlight", "Crystal", "River", "Copper", "Aurora", "Cloud"];
@@ -9,6 +9,7 @@ const ORIGINAL_MOVE_NAMES: Readonly<Record<string, string>> = Object.fromEntries
 
 /** What a member of the cast is known for: shown in the picker for the dance of their own. Ids are saved and older than the people. */
 export const SIGNATURE_MOVE_NAMES: Readonly<Record<string, string>> = {
+  ...SUPPLIED_ACTIONS,
   ...ORIGINAL_MOVE_NAMES,
   // Harbour
   "character-hero-rocco": "Lantern sweep", "character-anime-zoro": "Three-knife fillet", "character-anime-nami": "Bubble burst",

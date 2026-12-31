@@ -2,6 +2,7 @@ import { advanceHorseStride } from "../mounts/horseGait";
 import { AVATAR_DANCE_DURATION_S } from "../avatarDance";
 import type { PersonActivity } from "@gammyverse/shared";
 import type { AvatarPose } from "./avatarPoseSmoother";
+import type { CreatureFrame } from "./creatureFrames";
 
 export type Map2dAvatarMotion = "idle" | "walking" | "riding" | "seated" | "lying";
 export type Map2dAvatarVisual = { motion: Map2dAvatarMotion; stridePhaseRad: number; danceElapsedS?: number };
@@ -20,6 +21,7 @@ export type Map2dPlayer = AvatarPose & {
   /** Display-only height above the floor for seated and lying sprite placement. */
   renderElevationM?: number;
   vehicleId?: string;
+  creatureFrame?: CreatureFrame;
   vehiclePropId?: string;
   vehiclePropX?: number;
   vehiclePropZ?: number;

@@ -20,7 +20,7 @@ export function model(name = "loaded") {
   mesh.position.set(1, 1, 0); object.add(mesh); return object;
 }
 export const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
-export function fixture(initial: RoomLayoutProp[], options: { box?: boolean; layout?: RoomLayout } = {}) {
+export function fixture(initial: RoomLayoutProp[], options: { box?: boolean; layout?: RoomLayout; progressive?: MapPropVisualContext["world"]["progressive"] } = {}) {
   const root = new THREE.Group(), layers = new OfficeMapSceneLayers(root), state = createMapPropVisualState();
   const loaded: { prop: RoomLayoutProp; ready(object: THREE.Group): void; fail(error: unknown): void }[] = [];
   const batches: { asset: string; ready(object: THREE.Group): void; fail(error: unknown): void; syncInstalled: boolean }[] = [];
@@ -30,7 +30,7 @@ export function fixture(initial: RoomLayoutProp[], options: { box?: boolean; lay
   let disposed = false, visible = true, sync: PropVisualSync | null = null;
   const context: MapPropVisualContext = {
     world: { roomLayout: options.layout ?? map(initial), mapWorld: { width: 60, depth: 60 }, standsAt: value => (value.elevation ?? 0) + 2,
-      isDisposed: () => disposed, isVisible: () => visible },
+      isDisposed: () => disposed, isVisible: () => visible, progressive: options.progressive },
     scene: { campusMapProps: root, mapSceneLayers: layers, roadsideScenery: new RoadsideSceneryVisibility(initial),
       cameraOcclusion: { register: object => { registered.push(object); }, unregister: object => { unregistered.push(object); } },
       boxModelInstances: { add: (_asset, position, rotation, id) => {

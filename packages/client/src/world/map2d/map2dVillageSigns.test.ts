@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { personSettings } from "../../settings/browserSettings";
 import { generateVillage, groundHeight, roomPropDefinition, teamHouses, wallPieces, type RoomLayout } from "@gammyverse/shared";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { DESK_PLATE_MIN_PX_PER_M, drawVillageSign, namedInVillage, placeVillageSigns, platePlace, type VillageSign } from "./map2dVillageSigns";
@@ -126,7 +127,14 @@ test("the plate of a desk on the near wall moves out from behind the chairs of t
   assert.ok(plates.length > 10 && chairs.length > 3, `${plates.length} plates, ${chairs.length} chairs`);
 });
 
-for (const seed of [1, 7, 101]) test(`paired team buildings have separate readable boards on their own walls, seed ${seed}`, () => {
+function useEnglishSigns(t: TestContext) {
+  const language = personSettings.shown().language;
+  t.after(() => { personSettings.change({ language }); });
+  personSettings.change({ language: "en" });
+}
+
+for (const seed of [1, 7, 101]) test(`paired team buildings have separate readable boards on their own walls, seed ${seed}`, (t) => {
+  useEnglishSigns(t);
   const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed, teamNames: Array(10).fill("Customer Care") }).layout;
   const p = { ...view(32), widthPx: 20_000, heightPx: 20_000 };
   const signs = placeVillageSigns(pen, p, map);
@@ -142,7 +150,8 @@ for (const seed of [1, 7, 101]) test(`paired team buildings have separate readab
   for (const [i, sign] of signs.entries()) for (const other of signs.slice(i + 1)) assert(!overlap(sign, other), `${sign.text} overlaps ${other.text}`);
 });
 
-for (const seed of [1, 7, 101]) test(`paired buildings keep twenty separate boards with duplicate long names, seed ${seed}`, () => {
+for (const seed of [1, 7, 101]) test(`paired buildings keep twenty separate boards with duplicate long names, seed ${seed}`, (t) => {
+  useEnglishSigns(t);
   const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed, teamNames: Array(10).fill("Customer experience") }).layout;
   for (const pxPerM of [6, 8, 12, 24]) {
     const p = { ...view(pxPerM), widthPx: 20_000, heightPx: 20_000 }, signs = placeVillageSigns(pen, p, map);
@@ -153,8 +162,7 @@ for (const seed of [1, 7, 101]) test(`paired buildings keep twenty separate boar
   }
 });
 
-test("paired boards use the chosen language and actual room capacity", async () => {
-  const { personSettings } = await import("../../settings/browserSettings");
+test("paired boards use the chosen language and actual room capacity", () => {
   const previous = personSettings.shown().language;
   try {
     const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed: 7, teamNames: Array(10).fill("ฝ่ายดูแลลูกค้า") }).layout;

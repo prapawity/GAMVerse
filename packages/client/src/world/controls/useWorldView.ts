@@ -17,6 +17,8 @@ import type { WorldProps } from "../worldProps";
 import { NO_MAP_CONTROLS, zoomEvent, type OfficeMapControls, type MapViewName } from "./mapControls";
 import { SceneRequest, type SceneProgress, type SceneTarget } from "./sceneRequest";
 import { clampMap2dScale } from "../map2d/map2dProjection";
+import { listenForScenePreload } from "./scenePreload";
+import { beginSceneSwitch, cancelSceneSwitch, measureEditorPreparation, recordScenePhase } from "./sceneMetrics";
 
 type Scene = typeof import("../WorldCanvas");
 export type WorldView = ReturnType<typeof useWorldView>;
@@ -81,16 +83,18 @@ export function useWorldView(props: WorldProps, paintedScene: boolean) {
   const [scene] = useState(
     () =>
       new SceneRequest<Scene>(
-        () => import("../WorldCanvas"),
+        () => import("../WorldCanvas").then((module) => { recordScenePhase("code"); return module; }),
         setProgress,
-        (_scene, target) => apply(target.view, target.reason),
+        (_scene, target) => { recordScenePhase("handoff"); apply(target.view, target.reason); },
       ),
   );
   const show = (view: MapViewName, reason: SceneTarget["reason"] = "choice") => {
     if (view === "2d") {
+      cancelSceneSwitch();
       scene.cancel();
       apply("2d", reason);
     } else if (!webglUnavailable) {
+      beginSceneSwitch();
       scene.request({ view, reason });
     }
   };
@@ -129,15 +133,19 @@ export function useWorldView(props: WorldProps, paintedScene: boolean) {
     cameraYawRef.current = MAP2D_SCREEN_YAW_RAD;
     publish(cameraStateRef.current);
     if (openingMapView() === "3d") show("3d", "opening");
-    return () => scene.detach();
+    return () => { scene.detach(); cancelSceneSwitch(); };
   }, [scene]);
+  useEffect(() => {
+    if (webglUnavailable) return;
+    return listenForScenePreload(window, () => scene.preload());
+  }, [scene, webglUnavailable]);
   useLayoutEffect(() => {
     if (!controlsRef) return;
     const controls: OfficeMapControls = {
       async prepareEditor() {
         if (webglUnavailable) return false;
         if (cameraStateRef.current.view === "3d") return true;
-        if (!(await scene.prepareEditor())) return false;
+        if (!(await measureEditorPreparation(() => scene.prepareEditor()))) return false;
         if (!scene.ready?.supportsScene()) {
           unavailable();
           return false;

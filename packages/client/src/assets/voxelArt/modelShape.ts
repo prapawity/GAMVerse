@@ -1,4 +1,5 @@
 import type { ArtFace } from "@gammyverse/shared";
+import { modelBounds } from "./modelBounds";
 
 export const CORNERS_PER_FACE = 4, INDICES_PER_FACE = 6;
 
@@ -14,6 +15,8 @@ export type ModelShape = {
   /** Width and height of each picture, then the pictures themselves one after the other, 0xRRGGBB per pixel. */
   sizes: Uint16Array<ArrayBuffer>;
   pixels: Uint32Array<ArrayBuffer>;
+  /** Box extrema, sphere centre and radius, computed alongside the model in its worker. */
+  bounds: Float64Array<ArrayBuffer>;
 };
 
 export function modelShape(faces: readonly ArtFace[]): ModelShape {
@@ -21,6 +24,7 @@ export function modelShape(faces: readonly ArtFace[]): ModelShape {
   const shape: ModelShape = {
     position: new Float32Array(count * 3), normal: new Int8Array(count * 4), texel: new Uint16Array(count * 4), mean: new Uint8Array(count * 4),
     index: new Uint32Array(faces.length * INDICES_PER_FACE), sizes: new Uint16Array(faces.length * 2), pixels: new Uint32Array(faces.reduce((sum, face) => sum + face.pixels.length, 0)),
+    bounds: new Float64Array(0),
   };
   let firstPixel = 0;
   // Tall pictures first: the packer then fills its shelves with less waste.
@@ -38,6 +42,7 @@ export function modelShape(faces: readonly ArtFace[]): ModelShape {
     shape.pixels.set(face.pixels, firstPixel);
     firstPixel += face.pixels.length;
   });
+  shape.bounds = modelBounds(shape.position);
   return shape;
 }
 

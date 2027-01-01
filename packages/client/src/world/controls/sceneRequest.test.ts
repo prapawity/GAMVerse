@@ -122,12 +122,43 @@ test("only a second failed download offers a reload and choosing 2D clears it", 
   loads[0]!.fail();
   await loads[0]!.result.catch(() => {});
   assert.equal(request.retryFailed, false);
+  request.preload();
+  assert.equal(loads.length, 1, "hover must not retry a failed explicit switch");
   request.retry();
   loads[1]!.fail();
   await loads[1]!.result.catch(() => {});
   assert.equal(request.retryFailed, true);
   request.cancel();
   assert.equal(request.retryFailed, false);
+});
+
+test("intent preloads share the download without changing 2D or showing loading UI", async () => {
+  const { request, loads, opened, progress } = setup();
+  request.preload();
+  request.preload();
+  assert.equal(loads.length, 1);
+  assert.deepEqual(progress, []);
+  loads[0]!.ready(1);
+  await loads[0]!.result;
+  assert.deepEqual(opened, []);
+  assert.equal(request.ready, null, "preloading must not enable WebGL avatar snapshots in 2D");
+  request.request(choice);
+  assert.deepEqual(opened, [choice]);
+  assert.equal(request.ready, 1);
+  assert.equal(loads.length, 1);
+});
+
+test("preload errors stay silent and an explicit request can retry", async () => {
+  const { request, loads, opened, progress } = setup();
+  request.preload();
+  loads[0]!.fail();
+  await loads[0]!.result.catch(() => {});
+  assert.deepEqual(progress, []);
+  request.request(choice);
+  assert.equal(loads.length, 2);
+  loads[1]!.ready(1);
+  await loads[1]!.result;
+  assert.deepEqual(opened, [choice]);
 });
 
 test("a failed renderer or download never offers to reload during a local recording or an edit", () => {

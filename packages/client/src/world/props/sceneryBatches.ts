@@ -15,6 +15,7 @@ export function createSceneryBatches(context: MapPropVisualContext) {
     const current = sceneryBatches.get(key);
     if (!current) return;
     sceneryBatches.delete(key);
+    context.world.progressive?.cancel(`scenery:${key}`);
     roadsideScenery.releaseInstances(current.ids);
     for (const object of current.objects) {
       object.removeFromParent();
@@ -32,12 +33,21 @@ export function createSceneryBatches(context: MapPropVisualContext) {
     if (group.kind === "sprite") return;
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === group.asset);
     if (!definition) return;
-    loadObjModel(group.asset, (template) => {
+    const load = () => loadObjModel(group.asset, (template) => {
       if (isDisposed() || sceneryBatches.get(group.key) !== slot) { disposeObjectResources(template); return; }
       normalizePropModel(template, definition.height);
       fitPropModelToFootprint(template, definition.width, definition.depth);
       attach(createInstancedSceneryBatches(template, group.props.map((prop) => ({ ...prop, elevation: standsAt(prop) })), mapWorld, roadsideScenery));
     }, (error) => console.warn(`Could not load instanced scenery ${group.asset}.`, error));
+    if (context.world.progressive) {
+      // Scenery assets begin beside the other jobs, rather than compiling the entire forest on entry.
+      const focus = context.world.initialFocus ?? { x: 0, z: 0 };
+      const distance = (prop: { x: number; z: number }) => (prop.x - focus.x) ** 2 + (prop.z - focus.z) ** 2;
+      const position = group.props.reduce<{ x: number; z: number } | undefined>((near, prop) => !near || distance(prop) < distance(near) ? prop : near, undefined) ?? focus;
+      context.world.progressive.enqueue(`scenery:${group.key}`, position, () => {
+        if (!isDisposed() && sceneryBatches.get(group.key) === slot) load();
+      });
+    } else load();
   };
   return { clearSceneryBatch, buildSceneryBatch };
 }

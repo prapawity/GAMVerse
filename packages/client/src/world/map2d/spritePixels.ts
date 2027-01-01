@@ -20,6 +20,8 @@ const STEP_CUBES = 2_000_000, IDLE_STEP_CUBES = 200_000;
 /** Splits the model into the pictures that are drawn one over the other. */
 export function* paintSprite({ id, quarter, flat }: SpriteOrder, idle = false): Generator<void, SpritePixels> {
   const built = artGridOf(id);
+  // Front-facing sails have their own pass so the tower stays in the static scene cache.
+  if (quarter === 0 && id.startsWith("gv-windmill-")) built.box(0,22,39,built.nx,built.ny-22,4,null);
   if (idle) yield;
   const steams = yield* hasSteam(built, idle ? IDLE_STEP_CUBES : STEP_CUBES);
   if (idle) yield;

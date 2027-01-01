@@ -2,7 +2,9 @@ import { creatureRiderHeightM, creatureDriverVisible } from "./vehicles/creature
 import { createVehicleModelLoader, CreatureMountAnimations } from "./vehicles/creatureRig";
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
-import { IdleDrawingBuffer } from "./renderActivity/idleDrawingBuffer";
+import { IdleDrawingBuffer, drawingBufferRetentionMs } from "./renderActivity/idleDrawingBuffer";
+import { recordSceneFrame } from "./controls/sceneMetrics";
+import { ProgressiveSceneJobs } from "./props/progressiveSceneJobs";
 import { editorFocus } from "./camera/viewHandoff";
 import type { WorldView } from "./controls/useWorldView";
 import type { ReadOfficeFrame } from "./officeFrame";
@@ -77,7 +79,7 @@ import { createWorldDestinationBeacon } from "./destinationBeacon";
 import { createProximityDomeSet } from "./proximityDome";
 import type { DomeEntry } from "./proximityGroupShape";
 import { spaceBackgroundTexture } from "./spaceBackgroundTexture";
-import { setArtClock } from "../assets/voxelArt/artMaterial";
+import { WorldEnvironment } from "./environment/worldEnvironment";
 import { boxModelFor, createBoxModelObject, loadBoxModelObject } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
@@ -653,6 +655,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       isDisposed: () => disposed, loadModel: loadObjModel, disposeObject: disposeObjectResources });
     addCampusLighting(campusRoot, paintedLight);
     scene.add(campusRoot);
+    const environment = new WorldEnvironment(scene, campusRoot, paintedLight?.root, layoutHeightAt, mapOffset);
 
     const kenneyFloor = new StaticSceneGroup();
     scene.add(kenneyFloor);
@@ -666,6 +669,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
 
     const furniturePieces = mapPropVisualState.furniturePieces;
     const boxModelInstances = new BoxModelInstances(campusMapProps);
+    const progressiveSceneJobs = new ProgressiveSceneJobs();
     let mapWalls: MapWalls3d | null = null;
     let mapDoors: MapDoors | null = null;
     const mapLights = new MapLights3d(mapOffset, layoutHeightAt);
@@ -752,7 +756,8 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       mapDoors = new MapDoors(roomLayout);
       mapLights.show(fullLayoutRef.current?.props ?? roomLayout.props);
       mountLiveMapProps({
-        world: { roomLayout, mapWorld, standsAt, isDisposed: () => disposed,
+        world: { roomLayout, mapWorld, standsAt, isDisposed: () => disposed, progressive: progressiveSceneJobs,
+          initialFocus: localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined,
           isVisible: prop => !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true) },
         scene: { campusMapProps, mapSceneLayers, cameraOcclusion, boxModelInstances, roadsideScenery },
         state: mapPropVisualState,
@@ -1961,6 +1966,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       // One looks into the rooms of a painted map from above, as in 2D.
       const roofZones = mapGround ? [] : coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
       const frostedRoomZones = frostedZones(roomLayout?.zones ?? [], localPlayerState, lockedZoneIdsRef.current, editing);
+      if (framePolicy.update3dAssets && (!framePolicy.resumed3d || editing)) progressiveSceneJobs.drain(localPlayerState ?? { x: visiblePose.lookAt.x - mapOffset.x, z: visiblePose.lookAt.z - mapOffset.z }, editing);
       if (framePolicy.update3dAssets) propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
         roadsideScenery, deferredPropModelLoads, distanceCulledPropVisuals, roofZones, mapOffset, buildModeRef.current && !mapEditModeRef.current, roomLayout?.zones ?? [], currentPrivateZoneIdRef.current);
       for (const parked of parkedVehicleGroups.values()) parked.visible &&= !isCoveredPosition({ x: parked.position.x - mapOffset.x, z: parked.position.z - mapOffset.z }, roofZones);
@@ -2148,9 +2154,10 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }
-        if (!reduceMotion) setArtClock(performance.now() / 1000);
+        environment.update(now, fullLayoutRef.current, currentLookTarget, campusOverviewRef.current, !editing && !reduceMotion && idleAnimationsEnabledRef.current, powerSaverRef.current, site => isCoveredPosition(site, roofZones) || isCoveredPosition(site, frostedRoomZones));
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
+        recordSceneFrame();
         clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);
       }
       clientRuntimeMetrics.recordFrame(performance.now() - frameStartedAtMs, now);
@@ -2164,7 +2171,8 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       frameLoop.wake();
     });
     const frameLoop = new SceneFrameLoop(() => cameraStateRef.current.view !== "2d" && renderActivity.current().mode !== "paused", render);
-    const drawingBuffer = new IdleDrawingBuffer(() => renderer.setSize(1, 1, false), resize);
+    const drawingBuffer = new IdleDrawingBuffer(() => renderer.setSize(1, 1, false), resize,
+      () => drawingBufferRetentionMs(renderer.domElement.width, renderer.domElement.height));
     const wake = () => {
       previousFrame = performance.now();
       drawingBuffer.seen(cameraStateRef.current.view !== "2d");
@@ -2226,6 +2234,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       furniturePieces.forEach(disposeObjectResources);
       boxModelInstances.dispose();
       mapWalls?.dispose();
+      environment.dispose();
       mapLights.dispose();
       mapGround?.dispose();
       paintedLight?.dispose();

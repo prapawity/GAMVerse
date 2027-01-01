@@ -18,6 +18,20 @@ const sharedArtTexture = () => (artTexture ??= new ArtTexture());
 export const uploadModelPictures = (renderer: Pick<THREE.WebGLRenderer, "initTexture">): void => sharedArtTexture().uploadAllTo(renderer);
 
 function keep(id: string, shape: ModelShape): THREE.BufferGeometry {
+  // The unused alpha channel carries a foliage mask through instancing and batching.
+  if (/^(gv-)?(tree(?!-stump)|bush|grass|flower|fern|hedge|bamboo)(-|$)/.test(id)) {
+    for (let i = 3; i < shape.mean.length; i += 4) shape.mean[i] = 0;
+  }
+  // Village windmill sails occupy the front four voxel slices of the original model.
+  if (id.startsWith("gv-windmill-")) {
+    for (let i=0;i<shape.position.length;i+=12) {
+      if (Math.min(shape.position[i+2]!,shape.position[i+5]!,shape.position[i+8]!,shape.position[i+11]!) < 17.5/32) continue;
+      // The masonry and front of the door touch the same plane below the rotor.
+      if (Math.min(shape.position[i+1]!,shape.position[i+4]!,shape.position[i+7]!,shape.position[i+10]!) < 22/32) continue;
+      if (shape.position[i+2] === 17.5/32 && shape.normal[i/3*4+2]! > 0) continue;
+      for (let j=0;j<4;j++) shape.mean[(i/3+j)*4+3]=192;
+    }
+  }
   const geometry = artGeometry(shape, sharedArtTexture());
   geometries.set(id, geometry);
   return geometry;

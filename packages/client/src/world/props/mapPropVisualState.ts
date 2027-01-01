@@ -4,6 +4,7 @@ import type { BoxModelInstances } from "./boxModelInstances";
 import type { CameraOcclusion } from "../camera/cameraOcclusion";
 import type { OfficeMapSceneLayers } from "../officeMapSceneLayers";
 import type { RoadsideSceneryVisibility } from "../roadsideScenery";
+import type { ProgressiveSceneJobs } from "./progressiveSceneJobs";
 
 export type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
 export type DeferredPropLoad = { propId: string; position: THREE.Vector3; started: boolean; start(): void };
@@ -27,6 +28,8 @@ export type MapPropVisualContext = {
   world: {
     roomLayout: RoomLayout; mapWorld: { width: number; depth: number };
     standsAt(prop: RoomLayoutProp): number; isDisposed(): boolean; isVisible(prop: RoomLayoutProp): boolean;
+    progressive?: Pick<ProgressiveSceneJobs, "enqueue" | "cancel">;
+    initialFocus?: { x: number; z: number };
   };
   scene: {
     campusMapProps: THREE.Object3D; mapSceneLayers: OfficeMapSceneLayers;

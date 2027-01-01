@@ -1,4 +1,5 @@
 import type { Form, Layer } from "./signatures/sequence";
+import { propShape } from "./signatures/propShapes";
 
 // Effect-local centres and sizes in metres. Both views use these same coloured voxels.
 export type Block = readonly [number,number,number,number,number,number,string];
@@ -22,6 +23,17 @@ function shape(form: Form, main: string, light: string) {
   };
   const {sin,cos,PI} = Math;
   switch (form) {
+    case "sphere":
+      // A hollow field keeps the caster and the descending sword visible.
+      arc(36,(angle,_,i)=>{
+        const x=.55*cos(angle), y=.55*sin(angle);
+        dot(x,0,y,.06,light);
+        if(i%2===0) {
+          dot(x,y,0,.05);
+          dot(0,y,x,.05);
+        }
+      });
+      break;
     case "ball":
       for (let i=-3;i<=3;i++) {
         const w = Math.sqrt(1-i*i/12)*0.81;
@@ -132,6 +144,8 @@ function shape(form: Form, main: string, light: string) {
         if(form==="stars") {box(x,y,z,0.045,0.15,0.045,c); box(x,y,z,0.12,0.045,0.045,light);}
       });
       break;
+    default:
+      return propShape(form, main, light);
   }
   return out;
 }

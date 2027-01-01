@@ -2,8 +2,9 @@ import type { CastGroup } from "./castMember.js";
 import { SUPPLIED_ROSTER } from "./suppliedRoster.js";
 import { SUPPLIED_EAST } from "./suppliedEast.js";
 import { SUPPLIED_WEST } from "./suppliedWest.js";
+import { SUPPLIED_PIRATES } from "./suppliedPirates.js";
 
-const looks = [...SUPPLIED_EAST, ...SUPPLIED_WEST];
+const looks = [...SUPPLIED_EAST, ...SUPPLIED_WEST, SUPPLIED_PIRATES];
 export const SUPPLIED_GUILDS: readonly (readonly [string, CastGroup])[] = SUPPLIED_ROSTER.map(([series, rows], group) => [
   series,
   Object.fromEntries(rows.map(([id, name], index) => {

@@ -9,6 +9,7 @@ export const LEG_FRONT_M = 0.4, LEG_REAR_M = -0.52, LEG_BIPED_M = -0.25;
 export function creatureMountParts(id: string, widthM: number) {
   const kind = id.replace("mount-", "");
   const coats: Record<string,string> = {horse:"#9a603f",raptor:"#498d75",triceratops:"#5d9298",rex:"#788e46",stegosaurus:"#59875d",elk:"#a67a50",bison:"#60483d",tiger:"#e79a39",wolf:"#7a8999",bear:"#715647",boar:"#8a6751",rhino:"#8d95a3",elephant:"#98a2ab",camel:"#c7a46e",ostrich:"#343d4b",panda:"#eff2e9",fox:"#dc7739",dragon:"#7263b0",griffin:"#d6a760",unicorn:"#e6dbe9"};
+  Object.assign(coats, {zebra:"#ecece0",giraffe:"#d4a65e",crocodile:"#557954",gorilla:"#555966",pegasus:"#e6e2ed"});
   const coat=coats[kind] ?? "#9a603f", dark="#303640", ivory="#fff1d5", leather="#674039", gold="#e3bd62";
   const w=widthM*.78;
   const parts = new Map<string, Box[]>();
@@ -30,7 +31,7 @@ export function creatureMountParts(id: string, widthM: number) {
     part(key+"Shin")(x,.07,z,.145,.315,.15,coat);
     part(key+"Foot")(x,.02,z+.04,.18,.09,.27,dark);
   }
-  const neck=kind==="horse"||kind==="elk"||kind==="camel"||kind==="unicorn"||kind==="ostrich";
+  const neck=["horse","elk","camel","unicorn","ostrich","zebra","pegasus"].includes(kind);
   head(0,.76,.5,w*.56,neck?.48:.3,.35,coat);
   head(0,neck?1.12:.9,.64,w*.63,.3,.48,coat);
   head(0,neck?1.11:.89,.91,w*.55,.14,.18,kind==="griffin"?gold:dark);
@@ -66,7 +67,7 @@ export function creatureMountParts(id: string, widthM: number) {
     head(0, 0.92, 1.01, 0.3, 0.15, 0.12, "#d69885");
     for (const side of [-1, 1]) head(side * 0.075, 0.95, 1.08, 0.05, 0.07, 0.03, dark);
   }
-  if(["horse","unicorn","elk","camel"].includes(kind)) {
+  if(["horse","unicorn","elk","camel","zebra","pegasus"].includes(kind)) {
     for(let i=0;i<4;i++) head(0,.83+i*.12,.39,.15,.14,.18,dark);
     tail(0,.4,-1,.16,.3,.16,dark);
   }
@@ -90,10 +91,42 @@ export function creatureMountParts(id: string, widthM: number) {
   if(kind==="camel")add(0,.92,-.5,w*.65,.24,.32,coat);
   if(kind==="fox"||kind==="wolf"){tail(0,.58,-.97,w*.5,.29,.23,kind==="fox"?ivory:coat);for(const s of [-1,1])head(s*w*.23,1.2,.56,.11,.24,.13,dark);}
   if(kind==="ostrich"){add(0,.7,-.28,w,.27,.7,dark);head(0,.83,.48,.14,.55,.15,"#d8ac91");}
-  if (kind === "dragon" || kind === "griffin") for (const s of [-1, 1]) {
+  if (kind === "dragon" || kind === "griffin" || kind === "pegasus") for (const s of [-1, 1]) {
     const wing = part(s < 0 ? "wingL" : "wingR");
     wing(s*w*.48,1.07,-.3,w*.25,.08,.7,kind==="dragon"?"#bc83c0":ivory);
     wing(s*w*.55,1.13,-.35,w*.18,.08,.49,gold);
+  }
+  if(kind === "zebra") {
+    for(let i=0;i<7;i++)for(const side of [-1,1])add(side*(w/2+.005),.49,-.62+i*.18,.02,.43,.065,dark);
+    for(let i=0;i<4;i++)head(0,.82+i*.15,.42,w*.58,.065,.35,dark);
+  }
+  if(kind === "giraffe") {
+    parts.get("head")!.length=0;
+    head(0,.85,.48,w*.38,1.16,.28,coat);head(0,1.91,.67,w*.5,.28,.47,coat);
+    head(0,1.93,.94,w*.42,.13,.15,dark);
+    for(const side of [-1,1]) {head(side*w*.2,2.17,.53,.065,.24,.075,"#936a3c");head(side*w*.2,2.36,.53,.105,.07,.105,dark);head(side*w*.29,2.06,.53,.2,.09,.18,coat);head(side*w*.26,2.06,.83,.065,.065,.07,dark);}
+    for(let i=0;i<6;i++)for(const side of [-1,1]) {add(side*(w/2+.005),.55+(i%2)*.15,-.57+i*.19,.025,.16,.13,"#94643d");head(side*w*.2,1.03+i*.17,.47,.035,.11,.16,"#94643d");}
+  }
+  if(kind === "crocodile") {
+    head(0,.81,.94,w*.7,.16,.72,coat);head(0,.78,1.02,w*.68,.055,.5,ivory);
+    for(let i=0;i<4;i++)add(0,.92,-.6+i*.24,.16,.16,.11,dark);
+    for(const side of [-1,1])head(side*w*.24,.98,.92,.09,.09,.15,"#bed45e");
+    tail(0,.56,-1,w*.42,.13,.35,coat);
+  }
+  if(kind === "gorilla") {
+    parts.get("tail")!.length=0;
+    add(0,.63,.16,w*.92,.48,.61,coat);add(0,.83,.2,w*.68,.2,.38,"#787b83");head(0,.89,.9,w*.62,.26,.14,"#9d9a92");
+    for(const side of [-1,1]){
+      const arm=parts.get(side<0?"frontL":"frontR")!;arm.length=0;
+      arm.push([side*w*.45,.29,.32,w*.38,.57,.35,coat],[side*w*.47,.65,.28,w*.41,.25,.39,coat]);
+      const shin=parts.get(side<0?"frontLShin":"frontRShin")!;shin.length=0;shin.push([side*w*.45,.06,.38,w*.31,.32,.3,coat]);
+      const hand=parts.get(side<0?"frontLFoot":"frontRFoot")!;hand.length=0;hand.push([side*w*.45,.02,.44,w*.33,.16,.54,dark]);
+      for(let i=0;i<3;i++)hand.push([side*w*.45+(i-1)*.065,.03,.72,.055,.11,.06,"#72747b"]);
+      head(side*w*.2,1.13,.95,.15,.07,.055,dark);
+    }
+  }
+  if(kind === "pegasus") {
+    for(const side of [-1,1]) {const wing=parts.get(side<0?"wingL":"wingR")!;for(let i=0;i<4;i++)wing.push([side*w*(.4+i*.045),1.1,-.3-i*.12,w*.24,.055,.3,i%2?ivory:"#bec8e2"]);}
   }
   if (kind === "unicorn") {
     head(0, 1.4, 0.73, 0.11, 0.25, 0.11, gold);

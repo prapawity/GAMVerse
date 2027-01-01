@@ -1,4 +1,4 @@
-import { creatureRiderHeightM } from "../vehicles/creatureRider";
+import { creatureRiderHeightM, isAnimatedTransporter, creatureDriverVisible } from "../vehicles/creatureRider";
 import { drawHorseRider } from "./horseDrawing";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
@@ -52,6 +52,7 @@ function drawAvatarBody(ctx: CanvasRenderingContext2D, p: Map2dProjection, id: s
     return;
   }
   if (player.vehicleId) {
+    if (isAnimatedTransporter(player.vehicleId) && !creatureDriverVisible(player.vehicleId)) return;
     drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined, thing: undefined, visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
     return;
   }

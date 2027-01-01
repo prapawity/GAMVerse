@@ -61,3 +61,24 @@ test("a mount dropped far from its pickup spot still idles on the current screen
   assert.ok(frames.idleChanged(distant, projection, 0, true));
   assert.ok(frames.idleChanged(distant, projection, 850, true));
 });
+
+test("aircraft takeoff, landing and the 2D seated pilot share finite sampled altitude", () => {
+  const frames=new Map2dCreatureFrames(), rider={...player(),vehicleId:"aircraft-helicopter"}, players=new Map([["pilot",rider]]);
+  frames.update(players,.1,0,true,false);
+  rider.z+=.2;
+  frames.update(players,.1,100,true,false);
+  assert.ok((rider.creatureFrame?.flight ?? 0)>0 && rider.creatureFrame!.flight!<.3);
+  const moved={...mount,asset:rider.vehicleId,z:rider.z};
+  assert.deepEqual(creatureFrameOf(frames.props([moved],[moved],100,true,false)[0]!),rider.creatureFrame);
+  const height=rider.creatureFrame!.flight!;
+  frames.update(players,.1,200,true,false);
+  assert.ok((rider.creatureFrame?.flight ?? 0)<height);
+  frames.update(players,.1,300,true,true);
+  assert.equal(rider.creatureFrame?.flight,undefined);
+});
+
+test("parked cars and motorcycles do not schedule idle redraws", () => {
+  const frames=new Map2dCreatureFrames(), saved=[{...mount,asset:"car-city-compact"},{...mount,id:"bike",asset:"bike-dirt"}];
+  assert.equal(frames.idleChanged(saved,projection,0,true),true);
+  for(const nowMs of [1000,2000,4000])assert.equal(frames.idleChanged(saved,projection,nowMs,true),false);
+});

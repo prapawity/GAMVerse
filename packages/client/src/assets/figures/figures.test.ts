@@ -170,6 +170,32 @@ test("heroes keep their signature move: its glow is hidden before and after", ()
   for (const track of clip.tracks) assert.ok(scene.getObjectByName(track.name.split(".")[0]!), `${track.name} moves a part that exists`);
 });
 
+test("both tonfas meet the posed palms in the 3D mixer, then hide after the move", async () => {
+  const { sequenceFor } = await import("../signatures/timeline");
+  const { anchorOf } = await import("../signatures/sequence");
+  const id = "character-supplied-01-05", { scene, animations } = buildPresetCharacter(id);
+  const mixer = new THREE.AnimationMixer(scene);
+  const action = mixer.clipAction(animations[0]!).play();
+  const layers = sequenceFor(id)!.layers;
+  for (const side of ["R", "L"] as const) {
+    const index = layers.findIndex(layer => layer[0] === "tonfa" && anchorOf(layer)?.side === side);
+    assert.ok(index >= 0);
+    const tool = scene.getObjectByName("fx" + (index + 1))!;
+    const elbow = scene.getObjectByName("fore" + side)!;
+    const palm = new THREE.Vector3(...PALM);
+    if (side === "L") palm.x *= -1;
+    palm.sub(new THREE.Vector3(...PERSON_SKELETON[side === "L" ? "foreL" : "foreR"].at)).divideScalar(ART_VOXELS_PER_M);
+    for (const tick of [8,18,26,37]) {
+      mixer.setTime(tick/18);
+      scene.updateMatrixWorld(true);
+      assert.ok(tool.scale.x > .1);
+      assert.ok(tool.getWorldPosition(new THREE.Vector3()).distanceTo(elbow.localToWorld(palm.clone())) < .001);
+    }
+  }
+  action.stop();
+  layers.forEach((_, i) => assert.ok(scene.getObjectByName("fx" + (i+1))!.scale.x <= HIDDEN_SCALE * 1.01));
+});
+
 test("every hero's move only names parts of the new figure", () => {
   for (const id of KENNEY_CHARACTER_IDS.filter((each) => heroFor(each))) {
     const { scene, animations: [clip] } = buildPresetCharacter(id);

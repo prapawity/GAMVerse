@@ -1,5 +1,6 @@
 // Every drivable transporter: label and model size at the game's drive scale (all are VEHICLE_MODEL_LENGTH_M long).
 // The client draws each one from its own box model (client/src/assets/boxModels/transporterBoxModels.ts).
+export type TransporterKind = "animal" | "car" | "motorcycle" | "aircraft";
 export type Transporter = { id: string; label: string; widthM: number; heightM: number };
 
 export const TRANSPORTERS = [
@@ -23,10 +24,36 @@ export const TRANSPORTERS = [
   { id: "mount-dragon", label: "Dragon", widthM: 1.45, heightM: 1.75 },
   { id: "mount-griffin", label: "Griffin", widthM: 1.35, heightM: 1.72 },
   { id: "mount-unicorn", label: "Unicorn", widthM: 0.95, heightM: 1.86 },
+  { id: "car-city-compact", label: "City compact", widthM: 1.12, heightM: 0.96 },
+  { id: "car-grand-tourer", label: "Grand tourer", widthM: 1.2, heightM: 0.82 },
+  { id: "car-rally-buggy", label: "Rally buggy", widthM: 1.3, heightM: 1.08 },
+  { id: "car-explorer-pickup", label: "Explorer pickup", widthM: 1.3, heightM: 1.16 },
+  { id: "car-retro-roadster", label: "Retro roadster", widthM: 1.16, heightM: 0.86 },
+  { id: "bike-street", label: "Street motorcycle", widthM: 0.62, heightM: 1.12 },
+  { id: "bike-cruiser", label: "Cruiser motorcycle", widthM: 0.75, heightM: 1.02 },
+  { id: "bike-dirt", label: "Dirt motorcycle", widthM: 0.64, heightM: 1.2 },
+  { id: "bike-scooter", label: "City scooter", widthM: 0.66, heightM: 1.15 },
+  { id: "bike-touring", label: "Touring motorcycle", widthM: 0.82, heightM: 1.2 },
+  { id: "aircraft-propeller", label: "Propeller aircraft", widthM: 1.8, heightM: 1.05 },
+  { id: "aircraft-biplane", label: "Biplane", widthM: 1.85, heightM: 1.3 },
+  { id: "aircraft-helicopter", label: "Helicopter", widthM: 1.85, heightM: 1.5 },
+  { id: "aircraft-jet", label: "Jet aircraft", widthM: 1.75, heightM: 1.08 },
+  { id: "aircraft-airship", label: "Airship", widthM: 1.4, heightM: 1.65 },
+  { id: "mount-zebra", label: "Zebra", widthM: 0.95, heightM: 1.65 },
+  { id: "mount-giraffe", label: "Giraffe", widthM: 1, heightM: 2.45 },
+  { id: "mount-crocodile", label: "Crocodile", widthM: 1.2, heightM: 1.12 },
+  { id: "mount-gorilla", label: "Gorilla", widthM: 1.3, heightM: 1.6 },
+  { id: "mount-pegasus", label: "Pegasus", widthM: 1.55, heightM: 1.9 },
 ] as const satisfies readonly Transporter[];
 
-const mountIds = new Set<string>(TRANSPORTERS.map(mount => mount.id));
-export const isCreatureMount = (id: string): id is typeof TRANSPORTERS[number]["id"] => mountIds.has(id);
+type TransporterId = typeof TRANSPORTERS[number]["id"];
+type CreatureMountId = Extract<TransporterId, `mount-${string}`>;
+const kinds = new Map<string, TransporterKind>(TRANSPORTERS.map(t => [t.id, t.id.startsWith("mount-") ? "animal" : t.id.startsWith("bike-") ? "motorcycle" : t.id.startsWith("aircraft-") ? "aircraft" : "car"]));
+export const transporterKind = (id: string): TransporterKind | undefined => kinds.get(id);
+export const isCreatureMount = (id: string): id is CreatureMountId => transporterKind(id) === "animal";
+export const isAircraftTransporter = (id: string): boolean => transporterKind(id) === "aircraft";
+export const isWheeledTransporter = (id: string): boolean => transporterKind(id) === "car" || transporterKind(id) === "motorcycle";
+export const isFlyingTransporter = (id: string): boolean => isAircraftTransporter(id) || id === "mount-pegasus";
 
 /** Kept only to read and draw vehicles already placed in saved offices. */
 export const LEGACY_TRANSPORTERS: readonly Transporter[] = [

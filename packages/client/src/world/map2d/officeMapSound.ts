@@ -1,4 +1,4 @@
-import { creatureDriverVisible } from "../vehicles/creatureRider";
+import { isCreatureMount } from "@gammyverse/shared";
 import { JUMP_DURATION_MS, weaponAction } from "@gammyverse/shared";
 import { updateFootstepSound, updateVehicleEngineSound } from "../../audio/movementSounds";
 import { advanceDeferredAvatarPosition, jumpHasExpired } from "../avatarMotion";
@@ -34,7 +34,7 @@ export function officeMapSound(read: () => WorldProps) {
       previous ??= { x: local.x, z: local.z };
       const moving = advanceDeferredAvatarPosition(previous, local, deltaS, true);
       updateFootstepSound(moving && !local.vehicleId && !local.sittingPropId && !local.ridingHorse);
-      updateVehicleEngineSound(!!local.vehicleId && !creatureDriverVisible(local.vehicleId), moving && !!local.vehicleId);
+      updateVehicleEngineSound(!!local.vehicleId && !isCreatureMount(local.vehicleId), moving && !!local.vehicleId);
     },
     silence,
     dispose() {

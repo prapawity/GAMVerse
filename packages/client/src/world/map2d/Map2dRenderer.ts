@@ -1,4 +1,9 @@
+import { kartVisiblePeople } from "../activities/kartPeople";
+import { drawMap2dKart } from "./map2dKart";
 import { Map2dEnvironment } from "./map2dEnvironment";
+import { drawMap2dFootball } from "./map2dFootball";
+import { drawMap2dGolf } from "./map2dGolf";
+import { drawMap2dBadminton } from "./map2dBadminton";
 import { doublePressTravel } from "../controls/doublePressTravel";
 import { personSettings } from "../../settings/browserSettings";
 import type { Offset, FreeBox } from "../controls/freeMiddle";
@@ -75,6 +80,9 @@ export interface Map2dListener {
   editSelectBox?(propIds: readonly string[]): void;
 }
 export type Map2dFrame = {
+  golfAim?: import("../activities/golfVisual").GolfAim | null;
+  activityStates?: readonly import("@gammyverse/shared").ActivitySnapshot[];
+  activityNowMs?: number;
   presentation?: Map2dPresentation;
   editing?: boolean;
   editProps?: boolean;
@@ -416,7 +424,7 @@ export class Map2dRenderer {
     );
     const animatingSprite = [...this.playerFrames.players.values()].some((player) => personOnScreen(p, player) && (player.visual.danceElapsedS !== undefined ||
       (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))));
-    const spriteAnimationDue = state.presentation !== "simplified" && spriteRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
+    const spriteAnimationDue = state.presentation !== "simplified" && (spriteRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs) || !!state.activityStates?.some(game => ["tennis", "badminton", "pingpong", "golf", "football"].includes(game.kind)));
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
@@ -505,7 +513,7 @@ export class Map2dRenderer {
     this.names = drawMap2dDynamic(
       ctx,
       p,
-      this.playerFrames.players,
+      kartVisiblePeople(this.playerFrames.players,state.activityStates ?? []),
       state.localId,
       state.speaking,
       this.changes.activeDecorations,
@@ -522,6 +530,10 @@ export class Map2dRenderer {
           lockedZoneIds: state.lockedZoneIds,
         }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps, zooming: this.zooming, atmosphere: hidden => this.environment.draw(ctx, p, state.layout, hidden) }); },
       () => {
+        drawMap2dKart(ctx,p,visibleProps,state.activityStates ?? [],state.activityNowMs ?? Date.now(),state.localId);
+        drawMap2dFootball(ctx, p, visibleProps, state.activityStates ?? [], state.activityNowMs ?? Date.now(), this.playerFrames.players, state.localId);
+        drawMap2dGolf(ctx, p, visibleProps, state.activityStates ?? [], state.activityNowMs ?? Date.now(), state.localId, state.golfAim);
+        drawMap2dBadminton(ctx, p, visibleProps, state.activityStates ?? [], state.activityNowMs ?? Date.now(), this.playerFrames.players);
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },

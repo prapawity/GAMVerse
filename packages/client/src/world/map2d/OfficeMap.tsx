@@ -12,12 +12,14 @@ import { officeMapInput } from "./officeMapInput";
 import { officeMapSound } from "./officeMapSound";
 import { useMap2dPresentation } from "./useMap2dPresentation";
 import type { Map2dPoint } from "./map2dProjection";
+import { footballProjection } from "./footballProjection";
 import { clampMap2dScale } from "./map2dProjection";
 import { minimumMapScale, occupiedMapSize, usableViewport } from "../camera/zoomBounds";
 
 const MAX_FRAME_S = 0.05;
 const SILENT: ReadonlySet<string> = new Set();
 
+const TENNIS_TOUCH_WIDTH_MAX_PX = 600, TENNIS_TOUCH_BOTTOM_SAFE_PX = 245;
 export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: ReadOfficeFrame }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     labels = useWorldLabels();
@@ -64,9 +66,17 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
       if (scale !== cameraStateRef.current.map2dScalePxPerM) dispatchCamera({ type: "map2d-scale", pxPerM: scale });
       const editProps = Boolean(props.buildMode && !props.mapEditMode);
       const chosen = props.selectedMapItemIds ?? [];
-      center =
+      const football = !props.mapEditMode && !props.buildMode && localId
+        ? props.activityStatesRef?.current.find(state => (state.kind === "kart" || state.kind === "football" || state.kind === "tennis") && state.players.some(player => player.sessionId === localId)) : undefined;
+      const pitch = football && props.roomLayout?.props.find(prop => prop.id === football.propId);
+      const baseProjection = { center, pxPerM: scale, minPxPerM: minimumScale, widthPx, heightPx, dpr: window.devicePixelRatio || 1 };
+      const sportsProjection = pitch ? footballProjection(baseProjection, pitch, football?.kind === "kart" ? 220 : football?.kind === "tennis" && widthPx < TENNIS_TOUCH_WIDTH_MAX_PX ? TENNIS_TOUCH_BOTTOM_SAFE_PX : undefined) : undefined;
+      const renderedCenter =
         renderer.frame({
           presentation,
+          golfAim: props.golfAimRef?.current,
+          activityStates: props.activityStatesRef?.current,
+          activityNowMs: Date.now() + (props.activityClockOffsetMsRef?.current ?? 0),
           editing: !!props.mapEditMode || !!props.buildMode,
           editProps,
           currentPrivateZoneId: props.currentPrivateZoneId,
@@ -75,15 +85,15 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           previewSet: props.previewSet,
           selectedPropIds: props.selectedMapItemId ? [props.selectedMapItemId, ...chosen] : chosen,
           visible: true,
-          following: cameraStateRef.current.following,
+          following: sportsProjection ? false : cameraStateRef.current.following,
           view: "2d",
           layout: props.roomLayout,
-          freeBox: props.freeBoxRef?.current ?? undefined,
+          freeBox: sportsProjection ? undefined : props.freeBoxRef?.current ?? undefined,
           focusSessionIds: props.mapFocusSessionIdsRef?.current,
           widthM: width,
           depthM: depth,
           configVersion: props.propsConfigVersion ?? 0,
-          projection: { center, pxPerM: scale, minPxPerM: minimumScale, widthPx, heightPx, dpr: window.devicePixelRatio || 1 },
+          projection: sportsProjection ?? baseProjection,
           players,
           authoritativeLocal,
           localId,
@@ -95,7 +105,8 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           idleAnimationsEnabled: props.idleAnimationsEnabled ?? true,
           destination: props.travelDestination,
           proximityDomes: sharedDomes,
-        }) ?? center;
+        });
+      if (!sportsProjection) center = renderedCenter ?? center;
       clientRuntimeMetrics.recordFrame(performance.now() - started, nowMs);
     };
     const controller = createRenderActivityController((decision) => {

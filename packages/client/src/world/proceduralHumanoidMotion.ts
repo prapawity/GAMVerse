@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { detectHumanoidBones } from "./humanoidBoneDetection";
+import type { BasketballPose } from "./activities/basketballPose";
 
 const SEATED_THIGH_ANGLE_RAD = -Math.PI / 2;
 const SEATED_SHIN_ANGLE_RAD = Math.PI / 2;
@@ -187,4 +188,18 @@ export function poseProceduralHumanoidDance(rig: ProceduralHumanoidRig,
   setPose(rig.rightShin, Math.max(0, legSweepRad) + tuckRad * 1.35);
   setPose(rig.leftFoot, 0);
   setPose(rig.rightFoot, 0);
+}
+
+/** The calibrated rig keeps imported arm axes while reaching in front and overhead. */
+export function poseProceduralHumanoidBasketball(rig: ProceduralHumanoidRig, pose: BasketballPose): void {
+  setPose(rig.leftArm, rig.leftArm?.restAngleRad ?? 1.12, pose.armLeftRad);
+  setPose(rig.rightArm, rig.rightArm?.restAngleRad ?? -1.12, pose.armRightRad);
+  setPose(rig.leftForearm, pose.foreLeftRad);
+  setPose(rig.rightForearm, pose.foreRightRad);
+  if (pose.crouchRad > 0) {
+    setPose(rig.leftLeg, -pose.crouchRad);
+    setPose(rig.rightLeg, -pose.crouchRad);
+    setPose(rig.leftShin, pose.crouchRad * 1.6);
+    setPose(rig.rightShin, pose.crouchRad * 1.6);
+  }
 }

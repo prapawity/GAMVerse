@@ -259,7 +259,9 @@ fn every_typescript_client_event_is_implemented() {
         .collect();
     let declared: std::collections::BTreeSet<_> = events::CLIENT_EVENTS.iter().map(|(name, _)| *name).collect();
     assert_eq!(names, declared);
-    assert!(events::CLIENT_EVENTS.iter().all(|(_, status)| *status == "done"));
+    for &(name, status) in events::CLIENT_EVENTS {
+        assert_eq!(status, if name == "activity-command" { "colyseus-only" } else { "done" }, "{name}");
+    }
     assert_eq!(declared.len(), events::CLIENT_EVENTS.len());
 }
 

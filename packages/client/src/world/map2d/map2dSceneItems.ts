@@ -1,7 +1,8 @@
 import { isCreatureMount, createRoomPropSupportIndex, MAX_FLOOR_RISE_M, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { isCivicForestThicket } from "../civicForestPlan";
-import { artMoves, artReach, drawSeatFront, type ArtReach } from "./artSprites";
+import { artMoves, artReach, drawArt, drawSeatFront, type ArtReach } from "./artSprites";
+import { activitySpriteParts } from "./map2dActivityParts";
 import { DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { behindHills } from "./map2dHills";
@@ -15,6 +16,10 @@ import { wallVisible } from "./map2dWallVisibility";
 
 /** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
 const PLATFORM_DEPTH = -1e9;
+const ACTIVITY_EQUIPMENT_END_INSET_M = 2;
+const ACTIVITY_EQUIPMENT_HALF_DEPTH_M = 1.5;
+const BASKETBALL_EQUIPMENT_HALF_WIDTH_M = 1.2;
+const BADMINTON_NET_HALF_DEPTH_M = 0.12;
 /** Ground shadows draw after rugs and before platforms. */
 const GROUND_SHADOW_DEPTH = -2e9;
 /** Lamp and window light falls over the shadows. */
@@ -106,6 +111,22 @@ export function sceneItems(p: Map2dProjection, props: readonly RoomLayoutProp[],
     const lit = throwsLight(prop) ? seenAround(p, prop, 0, lightReach(prop.asset)!) : undefined;
     if (!touches(seen(), screen) && !(lit && touches(lit, screen))) continue;
     const covered = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM }, prop);
+    const activityParts = activitySpriteParts(prop.asset);
+    if (activityParts.length) {
+      for (const activityPart of activityParts) {
+        const surface = activityPart === "surface";
+        const end = activityPart === "first-end" ? -1 : 1;
+        const equipmentHalfWidthM = prop.asset === "activity-basketball" ? BASKETBALL_EQUIPMENT_HALF_WIDTH_M : prop.width / 2;
+        const equipmentDepth = prop.z + (activityPart === "net" ? 0 : end * (prop.depth / 2 - ACTIVITY_EQUIPMENT_END_INSET_M)) * Math.cos(prop.rotation)
+            + cosine * (activityPart === "net" ? BADMINTON_NET_HALF_DEPTH_M : ACTIVITY_EQUIPMENT_HALF_DEPTH_M) + sine * equipmentHalfWidthM;
+        add({ depth: surface ? PLATFORM_DEPTH : equipmentDepth, elevation, order: 1, propId: prop.id, seen,
+          draw: covered((ctx, to) => {
+            const place = worldToScreen(to, prop, elevation);
+            drawArt(ctx, prop.asset, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: to.pxPerM, dpr: to.dpr, flat: surface, part: "body", activityPart });
+          }) });
+      }
+      continue;
+    }
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
       deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     const support = elevation > 0 ? supportIndex?.find(prop.asset, prop.x, prop.z, prop.rotation, prop.id) ?? null : null;

@@ -7,6 +7,7 @@ const vector = { x: 1, y: 1, z: 2 };
 const zoneId = "studio";
 
 export const clientEventExamples: Record<string, unknown> = {
+  "activity-command": { propId: "court", action: "pass", targetSessionId: "person_2" },
   input: { x: 1, z: 0, sprint: false, facingYaw: 0.5, moveSeq: 1 },
   chat: { scope: "office", text: "hello" },
   reaction: { emoji: "👍" },
@@ -81,6 +82,19 @@ export const serverEventExamples: Record<string, unknown> = {
   "vehicle-exited": {},
   "vehicle-interact-status": { status: "entered", vehicleId: "car" },
   "zone-locks": { zoneIds: [zoneId] },
+  "activity-error": { message: "Activity unavailable." },
+  "activity-state": {
+    serverTimeMs: 1234,
+    activities: [{
+      propId: "court", kind: "basketball", phase: "playing", startedAtMs: 1000,
+      players: [{ sessionId, name: "Sam", score: 2, team: "blue" }],
+      basketball: {
+          actions: { [sessionId]: { kind: "block", startedAtMs: 1200 } },
+        ball: { position: vector, velocity: vector, mode: "held", ownerSessionId: sessionId, atMs: 1234 },
+        scores: { blue: 2, orange: 0 }, releasedAtMs: 0,
+      },
+    }],
+  },
   "platform-features": { mapEditing: true, propEditing: true },
   "desk-zone-updated": { zoneId, name: "Desk", ownerUsername: null },
   "office-desks-changed": { officeId, configVersion: 1 },

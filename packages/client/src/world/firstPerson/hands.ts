@@ -81,10 +81,10 @@ export class FirstPersonHands {
   get holding(): boolean { return this.held !== null; }
 
   /** `rightHand` false while something else moves the right arm, like a toy. `sunk` while one looks where no hands would be. */
-  frame({ activity, seconds, deltaS, aspect, still, visible, sunk = false, rightHand }: { activity: HandsActivity; seconds: number; deltaS: number; aspect: number; still: boolean; visible: boolean; sunk?: boolean; rightHand: boolean }): void {
+  frame({ activity, seconds, deltaS, aspect, still, visible, sunk = false, rightHand, pose }: { activity: HandsActivity; seconds: number; deltaS: number; aspect: number; still: boolean; visible: boolean; sunk?: boolean; rightHand: boolean; pose?: HandPair }): void {
     this.root.visible = visible;
     if (!visible) { this.shown = null; return; }
-    const place = fitHands(handPair({ ...activity, holding: this.holding }, seconds, still), aspect), wanted = sunk ? lowered(place) : place;
+    const place = fitHands(pose ?? handPair({ ...activity, holding: this.holding }, seconds, still), aspect), wanted = sunk ? lowered(place) : place;
     // They come up from below instead of popping into the picture.
     this.shown = still ? wanted : mixHands(this.shown ?? lowered(wanted), wanted, 1 - Math.exp(-Math.max(0, deltaS) / TAKE_UP_S));
     this.put(this.left, this.shown.left);

@@ -1,4 +1,4 @@
-import { countMeetingRoomSeats, readVillageTeamFloor, teamHouses, villageTeamNumber, type RoomLayout } from "@gammyverse/shared";
+import { activityKind, countMeetingRoomSeats, readVillageTeamFloor, teamHouses, villageTeamNumber, type RoomLayout } from "@gammyverse/shared";
 import { villagePathPreview } from "../../villagePathPreview";
 import { tenTeamPlaces } from "../../tenTeamLabels";
 
@@ -13,7 +13,11 @@ export function officeLayoutPreview(layout: RoomLayout) {
     return part && team ? [{ id: floor.id, team: team.number, kind: part.kind, x: floor.x - floor.width / 2, z: floor.z - floor.depth / 2, width: floor.width, depth: floor.depth }] : [];
   });
   const paths = villagePathPreview(layout);
+  const sports = layout.props.filter(prop => activityKind(prop.asset)).map(prop => ({
+    id: prop.id, x: prop.x - prop.width / 2, z: prop.z - prop.depth / 2,
+    width: prop.width, depth: prop.depth, rotationDeg: -prop.rotation * 180 / Math.PI,
+  }));
   const square = layout.zones.find(zone => zone.id === "square-1" || zone.id === "village-square");
   const width = layout.dimensions?.width ?? 1, depth = layout.dimensions?.depth ?? 1;
-  return { width, depth, rectangles, paths, square, teams, desks: teams.reduce((sum, team) => sum + team.desks, 0), meetingRooms: teams.filter(team => team.seats > 0).length };
+  return { width, depth, rectangles, sports, paths, square, teams, desks: teams.reduce((sum, team) => sum + team.desks, 0), meetingRooms: teams.filter(team => team.seats > 0).length };
 }

@@ -1,4 +1,4 @@
-import { countMeetingRoomSeats, generateResidentialVillage, readRoomLayout } from "@gammyverse/shared";
+import { addTemplateSports, countMeetingRoomSeats, generateResidentialVillage, readRoomLayout } from "@gammyverse/shared";
 import { createOfficeWithLayout } from "./officeCreation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -6,6 +6,14 @@ import { desksPerTeam, keptTeamCount, maxPeopleForOfficeMap, officeTeamCount, pe
 
 test("new offices offer Village, Town and an unfurnished campus", () => {
   assert.deepEqual(Object.keys(NEW_OFFICE_MAPS), ["village", "town", "campus-empty"]);
+});
+
+test("every new office template contains the complete sports collection", () => {
+  for (const kind of Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]) {
+    const layout = newOfficeMap({ kind, people: 7, teamNames: ["Sales", "Design"], seed: 3, language: "en" });
+    for (const asset of ["activity-kart", "activity-race", "activity-chess", "activity-basketball", "activity-football", "activity-tennis", "activity-badminton", "activity-pingpong", "activity-golf"])
+      assert.ok(layout.props.some(prop => prop.asset === asset), `${kind} supplies ${asset}`);
+  }
 });
 
 test("new Village offices have personal rooms and all team and civic spaces", () => {
@@ -119,14 +127,14 @@ test("all new Village populations receive private rooms and civic spaces", () =>
   for (const people of [130, 131, 139, 141]) {
     const teamCount = TEN_TEAM_NAMES.length;
     const options = { totalPeople: people, teamCount, peoplePerTeam: desksPerTeam(people, teamCount), teamNames: TEN_TEAM_NAMES, seed: 3, language: "en" as const };
-    assert.deepEqual(newOfficeMap({ kind: "village", people, teamNames: TEN_TEAM_NAMES, seed: 3, language: "en" }), generateResidentialVillage(options).layout, `${people} people`);
+    assert.deepEqual(newOfficeMap({ kind: "village", people, teamNames: TEN_TEAM_NAMES, seed: 3, language: "en" }), addTemplateSports(generateResidentialVillage(options).layout), `${people} people`);
   }
 });
 
 test("a different Village team count receives the same residential room program", () => {
   for (const teamNames of [TEN_TEAM_NAMES.slice(0, 9), [...TEN_TEAM_NAMES, "ทีมสิบเอ็ด"]]) {
     const expected = generateResidentialVillage({ totalPeople: 140, teamCount: teamNames.length, peoplePerTeam: desksPerTeam(140, teamNames.length), teamNames, seed: 3, language: "en" }).layout;
-    assert.deepEqual(newOfficeMap({ kind: "village", people: 140, teamNames, seed: 3, language: "en" }), expected);
+    assert.deepEqual(newOfficeMap({ kind: "village", people: 140, teamNames, seed: 3, language: "en" }), addTemplateSports(expected));
   }
 });
 

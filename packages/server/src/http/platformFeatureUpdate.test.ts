@@ -3,6 +3,7 @@ import test from "node:test";
 import { parsePlatformFeatureUpdate } from "./platformFeatureUpdate.js";
 
 test("office creation accepts both boolean states and rejects invalid updates", () => {
+  assert.deepEqual(parsePlatformFeatureUpdate("activity-kart", { enabled: false }), { key: "activityKart", enabled: false });
   assert.deepEqual(parsePlatformFeatureUpdate("office-creation", { enabled: false }), { key: "officeCreation", enabled: false });
   assert.deepEqual(parsePlatformFeatureUpdate("office-creation", { enabled: true }), { key: "officeCreation", enabled: true });
   assert.ok("error" in parsePlatformFeatureUpdate("office-creation", { enabled: "false" }));

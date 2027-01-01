@@ -1,4 +1,5 @@
 import { registerAvatarMessages } from "./avatarMessages.js";
+import { OfficeActivities } from "./activities.js";
 import { blasterShot } from "./blasterShot.js";
 import { RoomZoneAccess } from "./roomZoneAccess.js";
 import { registerMovementMessages } from "./movementMessages.js";
@@ -221,6 +222,16 @@ export class OfficeRoom extends OfficeRoomTransport {
   });
   private deskTravel?: DeskMessages;
   private officeRolesBySessionId = new Map<string, string>();
+  private readonly activities = new OfficeActivities(this, {
+    props: () => this.map.layout.props,
+    features: readPlatformFeatureFlags,
+    person: id => {
+      const username = this.usernamesBySessionId.get(id);
+      const player = this.state.players.get(id);
+      return username && player?.presence === "online" && !this.sessionSecurity.isRevoked(id) && this.sessionSecurity.activeSession(username) === id && this.officeRolesBySessionId.has(id)
+        ? { x: player.x, z: player.z, rotation: player.rotation, name: username, vehicleId: player.vehicleId, sittingPropId: player.sittingPropId } : undefined;
+    },
+  });
   private readonly editLock = new MapEditLock({
     features: readPlatformFeatureFlags, roles: this.officeRolesBySessionId, usernames: this.usernamesBySessionId,
     publish: editorUsername => this.broadcast("map-edit-lock", { editorUsername }),
@@ -244,6 +255,7 @@ export class OfficeRoom extends OfficeRoomTransport {
       recordActivity: (username, activity, name) => { void recordOfficeActivity(this.officeId, username, activity, name); },
     });
     this.mediaZones.registerMessages(this);
+    this.activities.register();
     this.conversations = new SpatialConversations(this.officeId);
     registerConversationMessages(this, this.conversations);
     this.privacy = new PrivateConversations(this.officeId,this.conversations.roomIncarnationId, {
@@ -423,6 +435,7 @@ export class OfficeRoom extends OfficeRoomTransport {
     this.ghostModeBySessionId.set(client.sessionId, false);
     this.autoRoutes.delete(client.sessionId);
     this.mapDelivery.joined(client, options);
+    this.activities.send(client);
     client.send("map-edit-lock", { editorUsername: this.editLock.username });
     client.send("ghost-mode-status", { sessionId: client.sessionId, enabled: false });
     client.send(SERVER_VERSION_EVENT, { version: APP_VERSION });
@@ -499,6 +512,7 @@ export class OfficeRoom extends OfficeRoomTransport {
 
   private finishReconnection(client: Client) {
     this.connectionGrace.end(client.sessionId);
+    this.activities.send(client);
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, receivedAt: performance.now() });
     this.autoRoutes.delete(client.sessionId);
     this.ghostModeBySessionId.delete(client.sessionId);
@@ -547,6 +561,7 @@ export class OfficeRoom extends OfficeRoomTransport {
   }
 
   private clearSessionState(sessionId: string) {
+    this.activities.leave(sessionId);
     this.personSignals.forget(sessionId);
     this.invalidateRouteIntent(sessionId);
     this.accessCheck.forget(sessionId);
@@ -599,6 +614,7 @@ export class OfficeRoom extends OfficeRoomTransport {
   }
 
   onDispose() {
+    this.activities.dispose();
     this.personSignals.dispose();
     officeRooms.closed(this);
     this.connectionGrace.clear();
@@ -1110,7 +1126,7 @@ export class OfficeRoom extends OfficeRoomTransport {
     this.previousTickStartedAtMs = startedAtMs;
     this.steppingMovement = true;
     const occupied = this.state.players.size > 0;
-    try { this.simulation.tick(deltaSeconds); }
+    try { this.simulation.tick(deltaSeconds); this.activities.tick(); }
     finally {
       this.steppingMovement = false;
       if (this.vehicleCollisionRefreshPending) this.refreshVehicleCollisionWorlds();

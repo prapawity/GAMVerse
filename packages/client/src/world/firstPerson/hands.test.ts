@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { characterLook } from "@gammyverse/shared";
+import { createBadmintonState, createBasketballState, BADMINTON_ACTION_DURATION_MS, BASKETBALL_ACTION_DURATION_MS, type ActivitySnapshot, characterLook } from "@gammyverse/shared";
 import * as THREE from "three";
 import { brightness, nailColour, sleeveRows, viewArm, VIEW_PALM } from "./armShape";
 import { fitHands, handPair, type HandPlace, type HandsActivity } from "./handPose";
@@ -120,4 +120,31 @@ test("a thing in the hand hangs at the palm and is handed back unharmed", () => 
   assert.equal(cup.parent, null);
   assert.ok(cup.geometry.getAttribute("position"), "not thrown away");
   hands.dispose();
+});
+
+import { sportsHandPose } from "./sportsHandPose";
+
+test("sports hands animate racket contact, dribble, gather and defensive block from server snapshots", () => {
+  const state: ActivitySnapshot = { kind: "badminton", propId: "b", phase: "playing", startedAtMs: 0, players: [{ sessionId: "me", name: "Me", score: 0 }], badminton: createBadmintonState(0) };
+  const idle = sportsHandPose(state, "me", 1000)!;
+  state.badminton!.actions.me = { kind: "hit", startedAtMs: 1000 };
+  const hit = sportsHandPose(state, "me", 1000 + BADMINTON_ACTION_DURATION_MS / 2)!;
+  assert.equal(idle.equipment, "racket");
+  assert.ok(hit.hands.right.y > idle.hands.right.y);
+  assert.ok(Math.abs(hit.swingRad) > .5);
+  assert.equal(sportsHandPose(state, "spectator", 1100), undefined);
+  state.kind = "basketball"; state.basketball = createBasketballState(0);
+  state.basketball.ball.ownerSessionId = "me";
+  const high = sportsHandPose(state, "me", 0)!, low = sportsHandPose(state, "me", 220)!;
+  assert.ok(high.hands.right.y > low.hands.right.y + .3);
+  state.basketball.chargingSessionId = "me"; state.basketball.chargeStartedAtMs = 1000;
+  const gathered = sportsHandPose(state, "me", 1500)!;
+  assert.ok(gathered.hands.right.y > low.hands.right.y);
+  assert.ok(gathered.hands.right.y < -.4, "the gathered ball remains below the hoop");
+  assert.equal(gathered.hands.left.y, gathered.hands.right.y);
+  state.basketball.ball.ownerSessionId = undefined; state.basketball.chargingSessionId = undefined;
+  state.basketball.actions!.me = { kind: "block", startedAtMs: 2000 };
+  const block = sportsHandPose(state, "me", 2000 + BASKETBALL_ACTION_DURATION_MS.block / 2)!;
+  assert.equal(block.equipment, null);
+  assert.ok(block.hands.left.y > high.hands.left.y);
 });

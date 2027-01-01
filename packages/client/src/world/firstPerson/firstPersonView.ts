@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { characterLook, shortestAngleDelta, type KenneyBlasterId } from "@gammyverse/shared";
+import { characterLook, shortestAngleDelta, type KenneyBlasterId, type ActivitySnapshot } from "@gammyverse/shared";
 import { hasCameraMovement, rotateFirstPersonAim } from "../camera/cameraInput";
 import type { CameraPose } from "../camera/cameraPose";
 import type { CameraMode } from "../camera/cameraState";
@@ -22,11 +22,17 @@ import { ViewGlide } from "./viewGlide";
 import { firstPersonShows, handsInSight, seesHorizon, type FirstPersonShows } from "./viewRules";
 import { lookDownRad, RoomBeforeWalls, type WallRoom } from "./wallRoom";
 import { WalkingWay, WAY_TURN_RAD_PER_S } from "./walkingWay";
+import { sportsHandPose } from "./sportsHandPose";
+import { FootballFeet } from "./FootballFeet";
+import { SportsHands } from "./SportsHands";
 
 const RAD = Math.PI / 180;
 /** How far the look goes down on a seat, at a desk with a keyboard, and up when lying down. */
 const SEATED_PITCH_RAD = -9 * RAD, WORKING_PITCH_RAD = -20 * RAD, LYING_PITCH_RAD = 24 * RAD, STANDING_PITCH_RAD = FPP_INITIAL_PITCH_DEG * RAD;
 const PERSON_HALF_WIDTH_M = 0.34, PERSON_HEIGHT_M = 1.55;
+const GOLF_VIEW_PITCH_RAD = -20 * RAD;
+const FOOTBALL_VIEW_PITCH_RAD = -18 * RAD;
+const TABLE_VIEW_PITCH_RAD = -12 * RAD;
 /** Under the chin of a standing and of a sitting figure, over their feet or their seat. */
 export const CHIN_STANDING_M = 0.65, CHIN_SITTING_M = 0.45;
 const NO_ROOM: WallRoom = { backM: 0, near: 0 };
@@ -37,6 +43,7 @@ export type OwnPerson = { activity: HandsActivity; seatId: string; /** The way o
 export type FirstPersonSetting = EyeLevelWorldSetting & { yaw: { current: number }; models: BlasterModels };
 type FrameFacts = {
   editing: boolean; body: THREE.Object3D | undefined; ownId: string | null; people: ReadonlyMap<string, THREE.Object3D>;
+  sports?: readonly ActivitySnapshot[]; sportsNowMs?: number;
   /** Reactions that float over people. */ signs: readonly FloatingSign[]; toyId: KenneyBlasterId | ""; nowMs: number; deltaS: number; aspect: number;
   /** Things of the map, for plants that stand right before the eyes. */ props?: readonly THREE.Object3D[];
 };
@@ -54,6 +61,12 @@ export class FirstPersonView {
   private readonly glide = new ViewGlide();
   private readonly reaction = new OwnReaction();
   private readonly heldThing = new ThingInHand();
+  private readonly footballFeet = new FootballFeet();
+  private readonly sportsHands = new SportsHands();
+  private sporting = false;
+  private drivingKart = false;
+  private tablePitchRad: number | undefined;
+  private tableCourtId: string | undefined;
   private readonly walls: RoomBeforeWalls | null;
   private readonly way = new WalkingWay();
   private pitchRad = STANDING_PITCH_RAD;
@@ -80,7 +93,7 @@ export class FirstPersonView {
     this.toy = new ToyInHand(setting.models);
     this.walls = setting.layout ? new RoomBeforeWalls(setting.layout) : null;
     this.world = new EyeLevelWorld(setting);
-    this.near.add(this.hands.root, this.toy.root);
+    this.near.add(this.hands.root, this.toy.root, this.footballFeet.root);
     setting.camera.add(this.near);
   }
 
@@ -98,6 +111,20 @@ export class FirstPersonView {
 
   /** Called for the own person when the world draws all people. */
   follow(own: OwnPerson): void { this.own = own; }
+
+  /** Look down at the table on entry, then keep mouse look until leaving. */
+  prepareSportView(mode: CameraMode, states: readonly ActivitySnapshot[], sessionId: string | null) {
+    this.drivingKart = mode === "fpp" && states.some(state => state.kart && state.players.some(player => player.sessionId === sessionId));
+    const court = mode === "fpp" && sessionId ? states.find(state => (state.kind === "pingpong" || state.kind === "golf" || state.kind === "football") && state.players.some(player => player.sessionId === sessionId)) : undefined;
+    if (court) {
+      if (!this.tableCourtId) this.tablePitchRad = this.pitchRad;
+      if (this.tableCourtId !== court.propId) this.pitchRad = court.kind === "football" ? FOOTBALL_VIEW_PITCH_RAD : court.kind === "golf" ? GOLF_VIEW_PITCH_RAD : TABLE_VIEW_PITCH_RAD;
+      this.tableCourtId = court.propId;
+    } else if (this.tablePitchRad !== undefined) {
+      this.pitchRad = this.tablePitchRad;
+      this.tablePitchRad = this.tableCourtId = undefined;
+    }
+  }
 
   /** Before the camera is set: turning by keys, and the height of the eyes over the place of the own figure. */
   beforeCamera({ active, body, keys, vehicle, deltaS, zoom = 0 }: { active: boolean; body: Place | undefined; keys: ReadonlySet<string> | undefined; vehicle: THREE.Object3D | undefined; deltaS: number; /** Step of the nearer picture. */ zoom?: number }): number {
@@ -131,7 +158,7 @@ export class FirstPersonView {
 
   /** The pose to show: on the way from one view to the other a short glide. `cut` for a new room or less motion. */
   throughGlide(wanted: CameraPose, mode: CameraMode, deltaS: number, cut: boolean): CameraPose {
-    const pose = mode === "fpp" ? this.ownPose(wanted) : wanted, last = this.mode;
+    const pose = mode === "fpp" && !this.drivingKart ? this.ownPose(wanted) : wanted, last = this.mode;
     const changed = last !== null && last !== mode, betweenViews = changed && (mode === "fpp" || last === "fpp") && mode !== "map2d" && last !== "map2d";
     if (cut || (changed && !betweenViews)) this.glide.stop();
     else if (betweenViews && this.lastPose) { this.glide.start(this.lastPose); this.leftFromM = mode === "fpp" ? 0 : this.lastPose.position.distanceTo(this.eyes); }
@@ -153,8 +180,12 @@ export class FirstPersonView {
   private lookingWay(pitch: number): THREE.Vector3 { const yaw = this.setting.yaw.current; return new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); }
 
   /** After the camera is set: what is seen now. Hides the own body and whoever stands in the camera. */
-  frame({ editing, body, ownId, people, signs, toyId, nowMs, deltaS, aspect, props = [] }: FrameFacts): FirstPersonShows {
+  frame({ editing, body, ownId, people, signs, toyId, nowMs, deltaS, aspect, props = [], sports = [], sportsNowMs = nowMs }: FrameFacts): FirstPersonShows {
     const { camera, reduceMotion } = this.setting, seconds = nowMs / 1000, way = camera.getWorldDirection(this.probe);
+    const sport = sports.find(state => (state.kind === "kart" || state.kind === "tennis" || state.kind === "badminton" || state.kind === "basketball" || state.kind === "pingpong" || state.kind === "golf" || state.kind === "football") && state.players.some(player => player.sessionId === ownId));
+    const sportsPose = sportsHandPose(sport, ownId, sportsNowMs, reduceMotion);
+    this.sporting = Boolean(sportsPose || sport?.football || sport?.kart);
+    if (this.sporting) toyId = "";
     const shows = firstPersonShows({
       firstPerson: this.mode === "fpp", editing, map2d: this.mode === "map2d", glide: this.glide.done, stance: this.stance, toy: toyId !== "",
       inHead: Boolean(body) && inOwnHead(camera.position, this.eyes, this.mode === "fpp" ? this.room.backM : this.leftFromM), horizon: seesHorizon(Math.asin(-way.y), camera.fov),
@@ -168,10 +199,13 @@ export class FirstPersonView {
     const gesture = this.own.activity.gesture ?? this.reaction.gesture(signs, ownId, nowMs), activity = gesture ? { ...this.own.activity, gesture } : this.own.activity;
     const { seatFacingRad } = this.own, fromTableRad = this.stance === "sitting" && seatFacingRad !== undefined ? shortestAngleDelta(this.setting.yaw.current, seatFacingRad + Math.PI) : null;
     const inSight = handsInSight({ pitchRad: this.pitchRad, fromTableRad, gesturing: Boolean(gesture || activity.handRaised || activity.dancing) });
-    this.heldThing.update(this.hands, activity, seconds, shows.hands && !shows.toy);
-    this.hands.frame({ activity, seconds, deltaS, aspect, still: reduceMotion, visible: shows.hands, sunk: !inSight, rightHand: !shows.toy });
+    this.heldThing.update(this.hands, activity, seconds, shows.hands && !shows.toy && !sportsPose);
+    if (sportsPose) this.hands.hold(this.sportsHands.equipment(sportsPose));
+    else if (this.hands.holding && (this.sportsHands.putter.parent || this.sportsHands.racket.parent || this.sportsHands.paddle.parent || this.sportsHands.ball.parent)) this.hands.hold(null);
+    this.hands.frame({ activity, seconds, deltaS, aspect, still: reduceMotion, visible: shows.hands && !sport?.football && !sport?.kart, sunk: !sportsPose && !inSight, rightHand: !shows.toy, pose: sportsPose?.hands });
     const nearer = Math.tan((camera.fov * RAD) / 2) / Math.tan((FPP_FOV_DEG * RAD) / 2);
     this.near.scale.set(nearer, nearer, 1);
+    this.footballFeet.frame(sport, ownId, sportsNowMs, shows.hands && !editing);
     this.world.frame({ shows, map2d: this.mode === "map2d", editing, nowMs });
     this.world.clearEyes(props, this.eyes, shows.bigNames && this.glide.done === null);
     this.shows = shows;
@@ -218,6 +252,7 @@ export class FirstPersonView {
 
   /** Plays with the toy; null while there is none or it still rests. */
   play(nowMs: number, scenery: THREE.Object3D, people: ReadonlyMap<string, THREE.Object3D>, ownId: string | null): Shot | null {
+    if (this.sporting) return null;
     const { camera } = this.setting;
     // A click can come between two frames, so the camera first turns to where one looks now. It aims from the own head, also when the eyes stepped back from a wall.
     camera.position.copy(this.eyes);
@@ -228,6 +263,8 @@ export class FirstPersonView {
   dispose(): void {
     this.world.dispose();
     this.hands.dispose();
+    this.sportsHands.dispose();
+    this.footballFeet.dispose();
     this.toy.dispose();
     this.near.removeFromParent();
   }

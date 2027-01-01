@@ -56,6 +56,9 @@ test("an ordinary 10 × 14 move leaves the preset available for explicit expansi
   assert.equal(Object.hasOwn(villageStatus(moved), "tenTeams"), false);
   const expansion = preview(moved);
   assert.equal(expansion.blocked, undefined);
+  assert.equal(expansion.layout.props.filter(p => p.asset.startsWith("activity-")).length, 9);
+  assert.throws(() => planOfficeSwitch(moved, "th", expansion, { activityGolf: true }), (error) =>
+    error instanceof VillageProblem && error.code === "stale");
   assert.ok(isTenTeamVillage(planOfficeSwitch(moved, "th", expansion).layout));
 });
 

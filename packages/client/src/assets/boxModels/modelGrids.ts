@@ -1,5 +1,6 @@
 import { ART_MODELS, artModelDef, isRoomPropBed, characterLook, standingPerson, petLook, standingPet, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
 import { modelShape, type ModelShape } from "../voxelArt/modelShape";
+import { fineDetailFaces } from "./fineDetailFaces";
 import type { Box } from "./boxModelTypes";
 import { TRANSPORTER_BOX_MODELS } from "./transporterBoxModels";
 import { blasterBoxes } from "./blasterBoxModels";
@@ -53,4 +54,9 @@ export function sculptedGrid(id: string): ArtGrid {
 const facesAway = (id: string) => !isRoomPropBed(id) && (artModelDef(id)?.seat ?? VOXEL_MODELS.get(id)?.seat) !== undefined;
 
 /** The model for the 3D view, before its pictures have a place in the texture. A large building takes a quarter of a second. */
-export const modelShapeOf = (id: string): ModelShape => modelShape(gridFaces(artGridOf(id)));
+export function modelShapeOf(id: string): ModelShape {
+  const faces = gridFaces(artGridOf(id));
+  const details = VOXEL_MODELS.get(id)?.details?.();
+  if (details) faces.push(...fineDetailFaces(details));
+  return modelShape(faces);
+}

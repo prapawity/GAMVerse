@@ -58,3 +58,29 @@ test("a box of one colour is the same box as voxel by voxel, also across the edg
     assert.deepEqual({ cells, anims, palette }, { cells: byVoxel.cells, anims: byVoxel.anims, palette: byVoxel.palette }, `${from} to ${to} in ${paint}`);
   }
 });
+
+test("badminton net strands stay thin enough to see the other player at eye level", async () => {
+  const { BADMINTON_COURT } = await import("./badmintonCourt.js");
+  const { voxelPropBoxes } = await import("./voxelPropTypes.js");
+  const strands = voxelPropBoxes(BADMINTON_COURT).filter(([, y, , , , , color]) => y > 0.7 && color === "#203646");
+  assert.ok(strands.some(([, , , w]) => w > 5));
+  assert.ok(strands.some(([, , , , h]) => h > 0.5));
+  assert.ok(strands.every(([, , , w, h, d]) => d < 0.02 && Math.min(w, h) < 0.02));
+});
+
+test("both 3v3 rims are open and match the scoring planes on the court", async () => {
+  const { BASKETBALL_COURT } = await import("./basketballCourt.js");
+  const rules = await import("../basketball.js");
+  const { buildVoxelProp, VOXELS_PER_M } = await import("./index.js");
+  const grid = buildVoxelProp(BASKETBALL_COURT);
+  assert.equal(grid.nx, rules.BASKETBALL_COURT_WIDTH_M * VOXELS_PER_M);
+  assert.equal(grid.nz, rules.BASKETBALL_COURT_DEPTH_M * VOXELS_PER_M);
+  for (const side of [-1, 1]) {
+    const z = grid.nz / 2 + side * rules.BASKETBALL_HOOP_DISTANCE_M * VOXELS_PER_M;
+    const y = Math.round(rules.BASKETBALL_HOOP_HEIGHT_M * VOXELS_PER_M);
+    const radius = Math.round(rules.BASKETBALL_HOOP_RADIUS_M * VOXELS_PER_M);
+    assert.equal(grid.get(grid.nx / 2, y, z), null);
+    assert.equal(grid.get(grid.nx / 2 + radius, y, z), "#ff502c");
+    assert.equal(grid.get(grid.nx / 2 - radius, y, z), "#ff502c");
+  }
+});

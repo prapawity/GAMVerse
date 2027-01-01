@@ -1,3 +1,6 @@
+import { KartWorld } from "./activities/KartWorld";
+import { ActivityWorldInput } from "./activities/ActivityWorldInput";
+import { ActivityWorld } from "./activities/ActivityWorld";
 import { creatureRiderHeightM, creatureDriverVisible, isAnimatedTransporter } from "./vehicles/creatureRider";
 import { createVehicleModelLoader, CreatureMountAnimations } from "./vehicles/creatureRig";
 import { doublePressTravel } from "./controls/doublePressTravel";
@@ -104,7 +107,16 @@ import { PropMarquee, propsInScreenBox } from "./propMarquee";
 import { coveredZones, frostedZones, isCoveredPosition } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
+import { BadmintonWorld } from "./activities/BadmintonWorld";
+import { SportsCamera } from "./activities/SportsCameraController";
+import { FootballWorld } from "./activities/FootballWorld";
+import { FootballAvatars } from "./activities/FootballAvatars";
+import { GolfWorld } from "./activities/GolfWorld";
+import { sportsActionFacing } from "./activities/sportsCamera";
+import { SportsDirection } from "./activities/SportsDirection";
+import { BadmintonAvatars } from "./activities/BadmintonAvatars";
 import { registerJumpKey } from "./jumpKey";
+import { BasketballAvatars } from "./activities/BasketballAvatars";
 import { isKeyChord } from "./keyChord";
 import { menuOfSelected, type PropActionMenu } from "./propActionMenu";
 import { SetPreview } from "./setPreview";
@@ -318,7 +330,7 @@ function fitVehicleToDriveScale(object: THREE.Object3D) {
  * to a grid line put one-cell props on grid intersections, straddling four cells.
  */
 
-export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, headingIntentRef, heldKeysRef, cameraYawRef, displayedCameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, travelDestination = null, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, selectedPlayerId = null }: WorldProps & { view: WorldView; readFrame: ReadOfficeFrame; onSceneReady?(): void }) {
+export function WorldCanvas({ golfAimRef, activityAimRef, activityInteractionRef, activityCommandRef, activityStatesRef, activityClockOffsetMsRef, view, readFrame, onSceneReady, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, headingIntentRef, heldKeysRef, cameraYawRef, displayedCameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, travelDestination = null, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, selectedPlayerId = null }: WorldProps & { view: WorldView; readFrame: ReadOfficeFrame; onSceneReady?(): void }) {
   const { cameraState, cameraStateRef, dispatchCamera, toggleCameraView, firstPersonState, firstPersonStateRef,
     previousWorldKeyRef, tppMaxDistanceMRef } = view;
   const toggleCameraViewRef = useRef(toggleCameraView);
@@ -446,11 +458,18 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
     renderer.domElement.addEventListener("webglcontextlost", onWebglContextLost);
     const nameTags = new NameTags3d(host);
     host.appendChild(renderer.domElement);
+    const sportsDirection = new SportsDirection(host);
     // A swipe belongs to the map; without this the browser takes it for scrolling after a few pixels.
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.tabIndex = 0;
     const destinationBeacon = createWorldDestinationBeacon(host, scene);
     const socialOverlay = new WorldSocialOverlay(host, scene);
+    const activityWorld = new ActivityWorld(scene);
+    const basketballAvatars = new BasketballAvatars();
+    const kartWorld = new KartWorld(scene);
+    const golfWorld = new GolfWorld(scene), footballWorld = new FootballWorld(scene), footballAvatars = new FootballAvatars();
+    const badmintonWorld = new BadmintonWorld(scene), badmintonAvatars = new BadmintonAvatars(), sportsCamera = new SportsCamera();
+    const activityInput = new ActivityWorldInput(renderer.domElement, camera, activityWorld, activityInteractionRef, activityCommandRef, () => !appPausedRef.current && !buildModeRef.current && !mapEditModeRef.current && cameraStateRef.current.view === "3d");
     const blasterModels = new BlasterModels();
     const blasterSound = new BlasterSound(() => inboundAudioMutedRef.current);
     const shotEffects = new ShotEffects(scene, disposeObjectResources);
@@ -1402,7 +1421,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       if (appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || focused?.closest("[role='dialog']")) return;
       const player = playersRef.current.get(localSessionIdRef.current ?? "");
       if (player && !player.vehicleId && !player.sittingPropId && !player.ridingHorse) buildCallbacksRef.current.onJump?.();
-    });
+    }, () => !!activityAimRef?.current || !!activityStatesRef?.current.some(state => (state.kind === "kart" || state.kind === "tennis" || state.kind === "badminton" || state.kind === "pingpong" || state.kind === "golf" || state.kind === "football") && state.players.some(player => player.sessionId === localSessionIdRef.current)));
     const onMapEditKeyDown = (event: KeyboardEvent) => {
       if (cameraStateRef.current.view !== "3d" || isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
       const target = event.target;
@@ -1720,6 +1739,9 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         if (id === localId) updateFootstepSound(moving && !vehicleId && !seated);
         if (id === localId) localVehicleMoving = moving && Boolean(vehicleId);
         const animation = avatarAnimations.get(id);
+        basketballAvatars.begin(animation?.model);
+        badmintonAvatars.begin(animation?.model);
+        footballAvatars.begin(animation?.model);
         const dancing = Boolean(player.dancing) && !moving && !seated && !vehicleId;
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         const drawsFigure = framePolicy.update3dAnimation && animation?.person;
@@ -1727,6 +1749,8 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         // The figure and the own hands in first person follow the same activity.
         const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), thing: player.thing, gesture: player.gesture, stride: animation?.phase ?? 0 });
         if (drawsFigure) drawsFigure.update(activity, delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
+        footballAvatars.apply(animation?.model, activityStatesRef?.current ?? [], id, Date.now() + (activityClockOffsetMsRef?.current ?? 0));
+        badmintonAvatars.apply(animation?.model, activityStatesRef?.current ?? [], id, Date.now() + (activityClockOffsetMsRef?.current ?? 0));
         if (id === localId) firstPerson.follow({ seatId: riding ? "horse" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
@@ -1773,9 +1797,11 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         else if (framePolicy.update3dPresentation && animation?.danceBasePosition && animation.danceBaseRotation && !animation.person)
           applyLyingCharacterPose(animation.model, lying, animation.danceBasePosition, animation.danceBaseRotation);
         if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction && !animation.person) applyAvatarDance(animation, delta);
+        const basketballLiftM = framePolicy.update3dAnimation && !seated && !vehicleId
+          ? basketballAvatars.apply(animation?.model, activityStatesRef?.current ?? [], id, Date.now() + (activityClockOffsetMsRef?.current ?? 0), !reduceMotion) : 0;
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
-        const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : player.rotation + rotationOffset;
+        const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : (sportsActionFacing(activityStatesRef?.current ?? [], fullLayoutRef.current?.props ?? [], id, player, Date.now() + (activityClockOffsetMsRef?.current ?? 0)) ?? player.rotation) + rotationOffset;
         const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation, manualMoving: player.manualMoving }, delta, id === localId);
         current.x = pose.x;
         current.z = pose.z;
@@ -1788,6 +1814,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
           : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : creatureRiderHeightM(vehicleId) + creatureSaddleM || (!seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0));
+        avatar.position.y += basketballLiftM;
         if (framePolicy.update3dPresentation) showHorseMount(avatar, riding, rotationOffset, delta, reduceMotion, ghostSessionIdsRef.current.has(id), animation?.model);
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
@@ -1933,6 +1960,8 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         // Follow the steered heading when there is one: the server's rotation arrives a round trip later and in 50 ms steps.
         cameraYawRef.current = lerpAngle(cameraYawRef.current, (headingIntentRef?.current ?? localPlayerState.rotation) + Math.PI, blend);
       }
+      sportsCamera.prepareFirstPerson(cameraStateRef.current.mode, activityStatesRef?.current ?? [], fullLayoutRef.current?.props ?? [], localId, cameraYawRef, editing);
+      firstPerson.prepareSportView(cameraStateRef.current.mode, editing ? [] : activityStatesRef?.current ?? [], localId);
       const eyeHeightM = firstPerson.beforeCamera({ active: cameraStateRef.current.mode === "fpp", body: local?.position, keys: heldKeys, vehicle: localId ? vehicleGroups.get(localId) : undefined, deltaS: delta, zoom: firstPersonStateRef.current.zoomRef.current });
       if (campusOverviewRef.current) {
         const size = occupiedMapSize(fullLayoutRef.current, activeFloor);
@@ -1946,6 +1975,9 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         width: activeFloor.width, depth: activeFloor.depth, aspect: camera.aspect,
         yaw: cameraYawRef.current, pitch: firstPerson.pitch, eyeHeightM, campusFitDistanceM,
       });
+      if (!editing) activityWorld.focusCamera(frame, activityInteractionRef?.current, camera.aspect);
+      const sportsView = sportsCamera.apply(frame, activityStatesRef?.current ?? [], fullLayoutRef.current?.props ?? [], localId, camera.aspect, cameraYawRef, groundY, campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, editing, Date.now() + (activityClockOffsetMsRef?.current ?? 0));
+      if (sportsView) cameraBehindCharacterRef.current = false;
       currentLookTarget.copy(frame.focus);
       if (local) local.visible = !localPlayerState?.vehicleId || creatureDriverVisible(localPlayerState.vehicleId);
       applyCameraProjection(camera, frame, campusOverviewRef.current);
@@ -1955,12 +1987,12 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       // useful for following movement but adds a visible trail to direct drags.
       const directPan = Boolean(cameraDrag?.moved && cameraDrag.mode === "pan");
       const pose = smoothCameraPose(previousCameraPose, frame.pose, delta, { reduceMotion: reduceMotion || directPan || frame.mode === "fpp", modeChanged, roomChanged });
-      const visiblePose = firstPerson.throughGlide(cameraOcclusion.apply(pose, frame.mode, delta, reduceMotion || modeChanged || roomChanged || !previousCameraPose), frame.mode, delta, reduceMotion || roomChanged);
+      const visiblePose = firstPerson.throughGlide(sportsView ? pose : cameraOcclusion.apply(pose, frame.mode, delta, reduceMotion || modeChanged || roomChanged || !previousCameraPose), frame.mode, delta, reduceMotion || roomChanged);
       if (displayedCameraYawRef) displayedCameraYawRef.current = cameraPoseYawRad(visiblePose);
       camera.position.copy(visiblePose.position);
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
-      const ownView = firstPerson.frame({ editing, body: local, ownId: localId, people: avatars, signs: map2dDecorationsRef?.current ?? [], toyId: firstPersonStateRef.current.ownToy.current, nowMs: now, deltaS: delta, aspect: camera.aspect, props: distanceCulledPropVisuals });
+      const ownView = firstPerson.frame({ sports: activityStatesRef?.current, sportsNowMs: Date.now() + (activityClockOffsetMsRef?.current ?? 0), editing, body: local, ownId: localId, people: avatars, signs: map2dDecorationsRef?.current ?? [], toyId: firstPersonStateRef.current.ownToy.current, nowMs: now, deltaS: delta, aspect: camera.aspect, props: distanceCulledPropVisuals });
       firstPersonStateRef.current.ownToy.seenAs(localId);
       nameTags.enlarge(ownView.bigNames);
       // One looks into the rooms of a painted map from above, as in 2D.
@@ -2130,7 +2162,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       else {
         const localId = localSessionIdRef.current, speaking = speakingUsernamesRef?.current;
         const tagged = (id: string, player: PlayerSnapshot): TaggedPerson | null => {
-          const anchor = player.vehicleId ? vehiclePositions.get(id) : avatars.get(id)?.position;
+          const anchor = kartWorld.position(id) ?? (player.vehicleId ? vehiclePositions.get(id) : avatars.get(id)?.position);
           if (!anchor || !shouldShowNameTag({
             isLocal: id === localId, map2d: false, firstPerson: firstPersonViewRef.current, distanceToCameraM: anchor.distanceTo(camera.position),
             behindWall: firstPersonViewRef.current && firstPerson.nameHidden(id, anchor, now), covered: (campusOverviewRef.current && isCoveredPosition(player, roofZones)) || isCoveredPosition(player, frostedRoomZones),
@@ -2143,7 +2175,13 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         };
         nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
       }
+      kartWorld.frame(fullLayoutRef.current?.props ?? [], activityStatesRef?.current ?? [], Date.now() + (activityClockOffsetMsRef?.current ?? 0), campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, groundY, localId, frame.mode === "fpp", avatars);
+      footballWorld.frame(fullLayoutRef.current?.props ?? [], activityStatesRef?.current ?? [], Date.now() + (activityClockOffsetMsRef?.current ?? 0), campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, groundY, playersRef.current, localId, frame.mode === "fpp");
+      golfWorld.frame(fullLayoutRef.current?.props ?? [], activityStatesRef?.current ?? [], Date.now() + (activityClockOffsetMsRef?.current ?? 0), campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, groundY, localId, golfAimRef?.current);
+      badmintonWorld.frame(fullLayoutRef.current?.props ?? [], activityStatesRef?.current ?? [], Date.now() + (activityClockOffsetMsRef?.current ?? 0), campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, groundY, playersRef.current);
+      activityWorld.frame(fullLayoutRef.current?.props ?? [], activityStatesRef?.current ?? [], Date.now() + (activityClockOffsetMsRef?.current ?? 0), campusOverviewRef.current ? mapWorld.width / 2 : 0, campusOverviewRef.current ? mapWorld.depth / 2 : 0, groundY, { firstPerson: cameraStateRef.current.mode === "fpp", players: playersRef.current, localSessionId: localSessionIdRef.current, interaction: activityInteractionRef?.current, aim: activityAimRef?.current, avatarHeightM: id => avatarAnimations.get(id)?.model.userData.characterHeightM ?? 1.8, ballHand: id => basketballAvatars.handPosition(avatarAnimations.get(id)?.model) });
       socialOverlay.frame({ camera, players, authoritativeLocal: localId ? playersRef.current.get(localId) : undefined, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
+      sportsDirection.frame(camera, activityStatesRef?.current ?? [], frame.mode === "fpp" && !editing && framePolicy.renderThreeScene ? localId : null, activityWorld, badmintonWorld, golfWorld, footballWorld);
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.
@@ -2282,6 +2320,12 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       releaseSceneRenderer(renderer);
       destinationBeacon.dispose();
       socialOverlay.dispose();
+      activityInput.dispose();
+      activityWorld.dispose();
+      sportsDirection.dispose();
+      kartWorld.dispose();
+      golfWorld.dispose(); footballWorld.dispose(); footballAvatars.dispose();
+      badmintonWorld.dispose(); badmintonAvatars.dispose();
       nameTags.dispose();
       scene.clear();
       deskClaimLayer.remove();

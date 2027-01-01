@@ -1,3 +1,5 @@
+import { checkActivityPlacement } from "./activityPlacement.js";
+import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { isFloorOutsideMap } from "@gammyverse/shared";
 import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { draftLayoutKind, checkDraftLayout, layoutMarker } from "./village/editorLayout.js";
@@ -196,6 +198,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
     giveBackRemovals = removals.take(officeId, username, role, previousProps, body.props);
     const props = normalizeOfficeProps(body.props, dimensions, previousProps);
+    await checkActivityPlacement(previousProps, props, role, () => readPlatformFeatureFlags(client));
     const placementError = changedPropPlacementError(previousProps, props, geometry, standing);
     if (placementError) throw new Error(placementError);
     await keepRevision(client, { officeId, kind: "props", replacedBy: username, always: true });
@@ -298,6 +301,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     let applied = 0;
     for (const change of changes) {
       const merged = mergePropOps(state, change.ops);
+      await checkActivityPlacement(state, merged.next as RoomLayoutProp[], change.role, () => readPlatformFeatureFlags(client));
       giveBackRemovals.push(change.removals.take(officeId, change.username, change.role, state, merged.next));
       state = merged.next as RoomLayoutProp[];
       applied += merged.applied;

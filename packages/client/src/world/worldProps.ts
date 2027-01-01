@@ -15,6 +15,12 @@ export type BlasterVector = { x: number; y: number; z: number };
 export type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 
 export interface WorldProps {
+  activityInteractionRef?: import("./activities/activityInteraction").ActivityInteractionRef;
+  activityCommandRef?: import("./activities/activityInteraction").ActivityCommandRef;
+  activityStatesRef?: { current: import("@gammyverse/shared").ActivitySnapshot[] };
+  activityClockOffsetMsRef?: { current: number };
+  golfAimRef?: { current: import("./activities/golfVisual").GolfAim | null };
+  activityAimRef?: { current: {propId:string;yawRad:number;elevationRad:number;assisted:boolean;targetChargeFraction?:number} | null };
   manualMovementRef?: { current: ManualMovement };
   activeRoomKey: string;
   cameraRoomKey?: string;

@@ -3,6 +3,7 @@
 //! rollingChair command is accepted but never changes the person's mount.
 
 pub const CLIENT_EVENTS: &[(&str, &str)] = &[
+    ("activity-command", "colyseus-only"),
     ("input", "done"),
     ("chat", "done"),
     ("reaction", "done"),
@@ -68,6 +69,9 @@ impl World {
         let Some(p) = self.people.get_mut(id) else {
             return vec![];
         };
+        if name == "activity-command" {
+            return vec![event("activity-error", json!({"message": "Activities require the Colyseus server."}))];
+        }
         if name == "request-spatial-state" {
             let current = zone_at(p.position, &self.map.zones, None);
             return vec![Notice::Zone(current.map(|z| z.id.clone()), current.is_some_and(|z| self.locked(&z.id))).frame(&self.map)];

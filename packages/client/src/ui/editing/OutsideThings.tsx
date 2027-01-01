@@ -1,5 +1,6 @@
+import { useActivityFlags } from "../activities/useActivityFlags";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ROOM_PROP_CATALOG, isTemplatePropAsset, roomPropDefinition, type RoomLayoutProp } from "@gammyverse/shared";
+import { activityFeature, ROOM_PROP_CATALOG, isTemplatePropAsset, roomPropDefinition, type RoomLayoutProp } from "@gammyverse/shared";
 import { hasGeneratedArt } from "../../assets/generatedArt";
 import { Button, Choice, SearchField, StateNote } from "../kit";
 import { IconButton } from "../kit/IconButton";
@@ -10,17 +11,21 @@ import { propName } from "./mapMerge";
 import { useWords } from "../words/useWords";
 
 // Only things drawn from GAMVerse's own art are offered; placed third-party things still show under "Already there".
-const OFFERED = ROOM_PROP_CATALOG.filter(item => isTemplatePropAsset(item.asset) && hasGeneratedArt(item)), LOOSE = OFFERED.filter((item) => item.editorRole === "map-component");
+const OFFERED = ROOM_PROP_CATALOG.filter(item => isTemplatePropAsset(item.asset) && (activityFeature(item.asset) || hasGeneratedArt(item))), LOOSE = OFFERED.filter((item) => item.editorRole === "map-component");
 const isCar = (item: (typeof OFFERED)[number]) => Boolean(item.vehicleId) || item.group === "Transporter";
-const SHELVES = { parts: LOOSE.filter((item) => !isCar(item)), cars: LOOSE.filter(isCar), houses: OFFERED.filter((item) => item.editorRole === "building-prefab") };
-const KINDS = (["parts", "cars", "houses", "placed"] as const).filter((kind) => kind === "placed" || SHELVES[kind].length > 0);
+const SHELVES = { parts: LOOSE.filter((item) => !isCar(item) && !activityFeature(item.asset)), activities: LOOSE.filter(item => activityFeature(item.asset)), cars: LOOSE.filter(isCar), houses: OFFERED.filter((item) => item.editorRole === "building-prefab") };
+const KINDS = (["parts", "activities", "cars", "houses", "placed"] as const).filter((kind) => kind === "placed" || SHELVES[kind].length > 0);
 
 interface OutsideThingsProps { props: readonly RoomLayoutProp[]; inHand: string | null; pickedId: string | null; onTake(asset: RoomLayoutProp["asset"] | null): void; onPick(id: string | null): void; onDelete(id: string): void; onClose(): void }
 
 /** Roads, trees, cars and houses: what stands outside of the rooms. */
 export function OutsideThings({ props, inHand, pickedId, onTake, onPick, onDelete, onClose }: OutsideThingsProps) {
   const say = useWords(), { language } = useShownSettings(), [kind, setKind] = useState<(typeof KINDS)[number]>("parts"), [find, setFind] = useState("");
-  const shown = useMemo(() => { const typed = find.trim().toLowerCase(); return kind === "placed" ? [] : SHELVES[kind].filter((item) => searchWords(item).includes(typed)); }, [kind, find]);
+  const flags = useActivityFlags();
+  const shown = useMemo(() => { const typed = find.trim().toLowerCase(); return kind === "placed" ? [] : SHELVES[kind].filter((item) => {
+    const feature = activityFeature(item.asset);
+    return (!feature || flags[feature]) && searchWords(item).includes(typed);
+  }); }, [kind, find, flags]);
   const selected = inHand ? roomPropDefinition(inHand) : undefined;
   const picked = pickedId ? props.find(prop => prop.id === pickedId) : undefined;
   const placedName = (prop: RoomLayoutProp) => {
@@ -56,8 +61,8 @@ export function OutsideThings({ props, inHand, pickedId, onTake, onPick, onDelet
       {kind === "placed" ? props.length === 0 ? <StateNote state="empty" title={say("outside.nonePlaced")} /> : <ul className="editor-placed">{props.map((prop) => <li key={prop.id} className={prop.id === pickedId ? "is-picked" : undefined}>
         <Button wide="start" word={placedName(prop)} onPress={() => { onTake(null); onPick(prop.id); }} /><IconButton icon="trash" kind="danger" word={`${say("furnish.delete")} · ${placedName(prop)}`} onPress={() => onDelete(prop.id)} /></li>)}</ul>
         : <>
-          {shown.length === 0 && <StateNote state="empty" title={say("outside.none")} />}
-          <div className="editor-things">{shown.map((item) => <button type="button" key={item.asset} title={thingName(item, language)} aria-label={thingName(item, language)} className={`k-row${inHand === item.asset ? " is-chosen" : ""}`} aria-pressed={inHand === item.asset} onClick={() => { onPick(null); onTake(inHand === item.asset ? null : item.asset); }}><span><PropThumbnail item={item} preview={item.preview} /></span><strong>{thingName(item, language)}</strong></button>)}</div></>}
+          {shown.length === 0 && <StateNote state="empty" title={say(kind === "activities" && !find ? "outside.disabled" : "outside.none")} />}
+          <div className="editor-things">{shown.map((item) => <button type="button" key={item.asset} title={thingName(item, language)} aria-label={thingName(item, language)} className={`k-row${inHand === item.asset ? " is-chosen" : ""}`} aria-pressed={inHand === item.asset} onClick={() => { onPick(null); onTake(inHand === item.asset ? null : item.asset); }}><span><PropThumbnail item={item} preview={item.preview} /></span><strong>{thingName(item, language)}{kind === "activities" && <small> · {item.width} × {item.depth} m</small>}</strong></button>)}</div></>}
     </div>
     <footer className="editor-outside-selection" aria-live="polite">
       {selection && <strong>{selection}</strong>}

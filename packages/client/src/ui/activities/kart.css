@@ -1,0 +1,26 @@
+.kart-speed { font-variant-numeric: tabular-nums; }
+.activity-controls-kart:has(kbd) { pointer-events: none; }
+.activity-controls-kart:has(kbd) button { pointer-events: auto; }
+@media (min-width: 701px) {
+  .activity-controls.activity-controls-kart:has(kbd) {
+    width: calc(100vw - 2 * var(--s4));
+    align-items: flex-end;
+  }
+  .activity-controls-kart button:nth-child(3) { margin-left: auto; }
+}
+@media (min-width: 701px) and (max-width: 1040px) {
+  .activity-controls-kart .k-btn { flex-direction: column; padding-inline: var(--s2); }
+}
+.activity-controls-kart .k-btn {
+  min-width: var(--target);
+  min-height: var(--target);
+  touch-action: none;
+  user-select: none;
+}
+.activity-controls-kart kbd { font: inherit; font-weight: bold; }
+.activity-controls-kart button:active { transform: translateY(2px); }
+@media (max-width: 700px) {
+  .activity-controls-kart .k-btn { padding-inline: var(--s2); }
+  .activity-controls-kart kbd { display: none; }
+  .activity-score:has(.kart-speed) > strong:first-child { display: none; }
+}

@@ -15,7 +15,7 @@ export function OfficeLayoutMap({
       <div
         className="office-layout-map"
         role="img"
-        aria-label={label ?? say("create.previewDescription")}
+        aria-label={[label ?? say("create.previewDescription"), preview.sports.length ? say("create.previewSports", { count: preview.sports.length }) : ""].filter(Boolean).join(". ")}
       >
         <svg
           aria-hidden="true"
@@ -53,6 +53,11 @@ export function OfficeLayoutMap({
               data-kind={rect.kind}
             />
           ))}
+          {preview.sports.map(sport => (
+            <rect key={sport.id} x={sport.x} y={sport.z} width={sport.width} height={sport.depth} rx={2}
+              transform={`rotate(${sport.rotationDeg} ${sport.x + sport.width / 2} ${sport.z + sport.depth / 2})`}
+              data-kind="sport" />
+          ))}
         </svg>
         {preview.square && (
           <span
@@ -89,6 +94,7 @@ export function OfficeLayoutMap({
         })}
       </div>
       <p className="office-layout-legend">
+        {preview.sports.length > 0 && <span><i data-kind="sport" />{say("create.previewSports", { count: preview.sports.length })}</span>}
         <span>
           <i className="office-preview-path" />
           {say("create.previewPaths")}

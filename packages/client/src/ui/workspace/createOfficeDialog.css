@@ -24,6 +24,8 @@
 .office-layout-legend > span { display: inline-flex; align-items: center; gap: 8px; }
 .office-layout-legend i { width: 24px; height: 18px; border: 1px solid var(--ink); background: var(--panel); }
 .office-layout-legend i[data-kind="meeting"] { border: 2px dashed var(--main); background: var(--panel-2); }
+.office-layout-map rect[data-kind="sport"] { fill: var(--panel-2); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.office-layout-legend i[data-kind="sport"] { border: 2px solid var(--ink); border-radius: 3px; background: var(--panel-2); }
 @media (max-width: 600px) {
   .office-team-pages { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .office-team-pages p { grid-column: 1 / -1; grid-row: 1; }

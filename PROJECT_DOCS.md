@@ -486,7 +486,7 @@ then things to click, then the ground. Nothing is told by colour alone.
 8. Split the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`). Rust realtime work has started separately behind the same tests.
 
 ### Character and world improvements
-- The character picker groups GAMVerse's own cast by its eight guilds of ten. The supplied roster maps stable preset IDs to ten series of ten voxel looks and their Dance actions. Both views use the same move definitions. Aircraft rise visually when occupied and pets have additional species features.
+- The character picker groups GAMVerse's own cast by its eight guilds of ten. The supplied roster maps stable preset IDs to ten series of ten voxel looks and their Dance actions. The client’s `assets/signatures` timelines define joint poses and three independent effect trajectories per move. The 3D rig interpolates bone tracks and the 2D renderer caches pose sprites at 18 fps and projects the same effect blocks in front of or behind them. Aircraft rise visually when occupied and pets have additional species features.
 - Each member of the cast has a named dance of their own. The names are new; let the movements follow them (a fillet, a waltz, a snow-plough arc), one guild at a time.
 - Verify representative 2D/3D visuals and multiplayer behaviour; preserve current maps and account selections.
 

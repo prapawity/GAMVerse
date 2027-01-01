@@ -292,3 +292,17 @@ test("an original hero paints its signature only while dancing", () => {
   assert.equal(dancing.calls.filter(call => call.method === "stroke").length, 1);
   assert.equal(dancing.calls.filter(call => call.method === "fillRect").length, 5);
 });
+
+test("supplied Dance changes the actual body sprite, projects the effects and returns to neutral", () => {
+  const characterId = "character-supplied-05-02";
+  const actor = (danceElapsedS: number) => player({ characterId, rotation: Math.PI/2, visual: { motion: "idle", stridePhaseRad: 0, danceElapsedS } });
+  const start = body(actor(0)).canvas;
+  const gather = body(actor(0.75)).canvas;
+  const send = body(actor(1.55)).canvas;
+  assert.notDeepEqual(gather.data, start.data);
+  assert.notDeepEqual(send.data, gather.data);
+  assert.equal(body(actor(3)).canvas, start);
+  const { ctx, calls } = drawingContext();
+  drawMap2dAvatar(ctx, projection, actor(0.75));
+  assert.ok(calls.filter(call => call.method === "fillRect").length > 30);
+});

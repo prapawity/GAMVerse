@@ -20,14 +20,30 @@ test("everybody of the cast has a signature move with a name of their own", () =
 });
 
 test("all supplied actions have labelled looping moves and matching active effects in both views", async () => {
-  const { originalSignatureEffect } = await import("../world/map2d/originalSignatureEffect");
+  const { suppliedSignatureEffect } = await import("../world/map2d/suppliedSignatureEffect");
+  const { sequenceFor, signatureFrame, posesOf, cuesOf } = await import("./signatures/timeline");
+  const poses = new Set<string>(), paths = new Set<string>();
   assert.equal(Object.keys(SUPPLIED_ACTIONS).length, 100);
   for (const [id, action] of Object.entries(SUPPLIED_ACTIONS)) {
     assert.equal(SIGNATURE_MOVE_NAMES[id], action);
     const hero = HEROES[id]!;
-    assert.ok(hero.fx.fx1!.boxes.length > 0, id);
-    assert.ok(originalSignatureEffect(id, 1.4), id);
-    assert.equal(originalSignatureEffect(id, 0), undefined);
+    const sequence = sequenceFor(id)!;
+    assert.equal(sequence.layers.length, 3, id);
+    assert.ok(sequence.poses.length >= 4, id);
+    for (const keys of [posesOf(sequence), ...sequence.layers.map(cuesOf)]) {
+      assert.ok(keys.every(([t], i) => t >= 0 && t <= 3 && (!i || t > keys[i-1]![0])), id);
+    }
+    poses.add(JSON.stringify(sequence.poses.map(p => p.slice(1))));
+    paths.add(JSON.stringify(sequence.layers.map(([, , , ...keys]) => keys)));
+    assert.equal(Object.keys(hero.fx).length, 3);
+    for (const fx of Object.values(hero.fx)) assert.ok(fx.boxes.length > 0, id);
+    assert.deepEqual(signatureFrame(id, 0), signatureFrame(id, 3));
+    assert.notDeepEqual(signatureFrame(id, 1.4)?.pose, signatureFrame(id, 0)?.pose, id);
+    const front = suppliedSignatureEffect(id, 1.4, 0)!;
+    assert.ok(front?.every(p => [p.x,p.y,p.w,p.h].every(Number.isFinite)), id);
+    assert.notDeepEqual(front, suppliedSignatureEffect(id, 1.4, Math.PI/2), id);
+    assert.ok(suppliedSignatureEffect(id, 1.4), id);
+    assert.equal(suppliedSignatureEffect(id, 0), undefined);
     for (const track of hero.dance()) {
       assert.equal(track.times[0], 0);
       assert.equal(track.times.at(-1), 3);
@@ -36,6 +52,8 @@ test("all supplied actions have labelled looping moves and matching active effec
       assert.ok(Array.from(track.values).every(Number.isFinite), id);
     }
   }
+  assert.equal(poses.size, 100);
+  assert.equal(paths.size, 100);
 });
 test("nine original guilds offer ten distinct figures and looping signature animations each", () => {
   assert.equal(ORIGINAL_HERO_GUILDS.length, 9);
@@ -73,4 +91,24 @@ test("original guild effects have distinct 3D silhouettes", async () => {
     for (const box of boxes) assert.ok(box.slice(0, 6).every(value => typeof value === "number" && Number.isFinite(value)));
   }
   assert.equal(shapes.size, 9);
+});
+
+test("the east-facing sprite and its right-hand orb mirror together", async () => {
+  const { suppliedSignatureEffect } = await import("../world/map2d/suppliedSignatureEffect");
+  const id = "character-supplied-02-01";
+  const orb = (rotation: number) => suppliedSignatureEffect(id, 0.75, rotation)!.filter(p => p.colour === "#61c8ff");
+  const east = orb(Math.PI/2), west = orb(-Math.PI/2);
+  assert.ok(east.length && west.length);
+  // The casting arm is on the near side in both mirrored side views.
+  for (const side of [east, west]) assert.ok(side.every(block => block.depth > 0));
+  assert.ok(east.every(block => block.x > 0) && west.every(block => block.x < 0));
+});
+
+test("a full body spin settles without unwinding during recovery", async () => {
+  const { posesOf, sequenceFor } = await import("./signatures/timeline");
+  for (const key of ["06-01", "06-08", "09-04"]) {
+    const poses = posesOf(sequenceFor("character-supplied-" + key)!);
+    assert.ok(Math.abs(poses.at(-1)![4] - Math.PI*2) < 1e-6);
+    assert.ok(poses.every((p,i) => !i || Math.abs(p[4]-poses[i-1]![4]) <= Math.PI));
+  }
 });

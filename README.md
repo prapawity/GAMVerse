@@ -50,7 +50,7 @@ After sign-in, regular users land on `/lobby` to choose an office. Maintainers g
 
 Open `/character` to choose or change a character after signing in. New accounts start there when entering from the home page. Office invitations and meeting links keep their original address during character selection.
 
-The character picker includes 100 additional voxel characters grouped by ten series, with Thai and English names. Nine original guilds have ten heroes each. Use **Dance** for the selected hero’s signature move. Choose a companion from **My character** in the office.
+The character picker includes 100 additional voxel characters grouped by ten series, with Thai and English names. Nine original guilds have ten heroes each. Use **Dance** for the selected hero’s signature move. The 100 additional characters each have a three-second sequence of body poses and three timed effects that follow the character’s facing in 2D and 3D. Choose a companion from **My character** in the office.
 
 Choose **Upload GLB** to add a personal character. Each account can store three self-contained GLB files up to 15 MiB each. The page selects the new model after upload. Choose **3D** to preview it and **Next** to save your choice.
 

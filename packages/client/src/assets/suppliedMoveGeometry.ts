@@ -1,31 +1,137 @@
-import type { AvatarBox } from "./heroAvatars";
-import { suppliedMoveStyle } from "./suppliedMoveStyles";
+import type { Form, Layer } from "./signatures/sequence";
 
-/** Effects are separate bones so they can charge, extend and disappear with the supplied action. */
-export function suppliedMoveGeometry(id: string): AvatarBox[] {
-  const style = suppliedMoveStyle(id);
-  if (!style) return [];
-  const { kind, colour, second } = style, boxes: AvatarBox[] = [];
-  const box = (x: number, y: number, z: number, w: number, h: number, d: number, c = colour) => boxes.push([x, y, z, w, h, d, c, "fx1"]);
-  const circle = (count: number, radius: number, depth: number, offset = 0) => {
-    for (let i = 0; i < count; i++) {
-      const a = i / count * Math.PI * 2;
-      box(Math.cos(a) * radius, Math.sin(a) * radius, depth + offset * Math.sin(a * 3), 0.07, 0.07, 0.07, i % 3 ? colour : second);
-    }
-  };
-  switch (kind) {
-    case "beam": for (let i = 0; i < 15; i++) { const s = 0.2 + i * 0.012; box(Math.sin(i) * 0.02, Math.cos(i) * 0.02, i * 0.09, s, s, 0.14, i % 4 ? colour : second); } break;
-    case "orb": circle(24, 0.27, 0); circle(18, 0.19, 0.18); circle(18, 0.19, -0.18); box(0, 0, 0, 0.3, 0.3, 0.3, second); break;
-    case "slash": for (let i = 0; i < 24; i++) { const a = (i / 23 - 0.5) * Math.PI * 1.4; box(Math.sin(a) * 0.85, Math.cos(a) * 0.85 - 0.4, i * 0.012, 0.12, 0.1, 0.06, i % 5 ? colour : second); } break;
-    case "lightning": for (let ray = 0; ray < 5; ray++) for (let i = 0; i < 8; i++) { const a = ray * Math.PI * 2 / 5; const r = i * 0.085; box(Math.cos(a) * r + (i % 2 ? 0.07 : -0.07), Math.sin(a) * r, i * 0.05, 0.08, 0.08, 0.08, i % 2 ? colour : second); } break;
-    case "shield": circle(28, 0.57, 0); circle(20, 0.34, 0); for (const x of [-0.3, 0, 0.3]) box(x, 0, 0, 0.09, 0.85, 0.04, second); break;
-    case "shadow": for (let n = 0; n < 5; n++) { const x = (n - 2) * 0.3; box(x, -0.1, 0, 0.18, 0.4 + n % 2 * 0.2, 0.12); box(x, 0.25 + n % 2 * 0.2, 0, 0.2, 0.18, 0.12); } break;
-    case "burst": for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; box(Math.cos(a) * 0.48, Math.sin(a) * 0.48, Math.sin(a * 3) * 0.22, 0.12, 0.15, 0.12, i % 4 ? colour : second); } break;
-    case "petals": for (let i = 0; i < 32; i++) { const a = i * 2.4; box(Math.cos(a) * (0.25 + i / 60), Math.sin(a) * (0.25 + i / 60), Math.sin(i) * 0.22, 0.1, 0.045, 0.08, i % 3 ? colour : second); } break;
-    case "ice": for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; box(Math.cos(a) * 0.52, Math.sin(a) * 0.4, 0.06, 0.14, 0.45, 0.1, i % 2 ? colour : second); } break;
-    case "web": circle(24, 0.58, 0); circle(24, 0.35, 0); for (let n = 0; n < 8; n++) for (let i = 0; i < 6; i++) { const a = n * Math.PI / 4; box(Math.cos(a) * i * 0.1, Math.sin(a) * i * 0.1, 0, 0.04, 0.04, 0.04); } break;
-    case "claws": for (const x of [-0.18, 0, 0.18]) box(x, 0, 0.2, 0.04, 0.65, 0.05); break;
-    default: circle(32, 0.58, 0); circle(24, 0.34, 0.07);
+// Effect-local centres and sizes in metres. Both views use these same coloured voxels.
+export type Block = readonly [number,number,number,number,number,number,string];
+const shapes = new WeakMap<Layer, Block[]>();
+const TAU = Math.PI * 2;
+export function suppliedMoveGeometry(layer: Layer): Block[] {
+  let blocks = shapes.get(layer);
+  if (!blocks) {
+    blocks = shape(layer[0], layer[1], layer[2]);
+    shapes.set(layer, blocks);
   }
-  return boxes;
+  return blocks;
+}
+
+function shape(form: Form, main: string, light: string) {
+  const out: Block[] = [];
+  const box = (x:number,y:number,z:number,w:number,h=w,d=w,c=main) => out.push([x,y,z,w,h,d,c]);
+  const dot = (x:number,y:number,z:number,s:number,c=main) => box(x,y,z,s,s,s,c);
+  const arc = (count:number, fn:(a:number,t:number,i:number)=>void) => {
+    for (let i=0;i<count;i++) fn(i/count*TAU,i/count,i);
+  };
+  const {sin,cos,PI} = Math;
+  switch (form) {
+    case "ball":
+      for (let i=-3;i<=3;i++) {
+        const w = Math.sqrt(1-i*i/12)*0.81;
+        box(0,i*0.117,0,w,0.13,w*0.72);
+        box(0,i*0.117,0,w*0.7,0.13,w);
+      }
+      arc(32,(a)=>dot(0.45*cos(a),0.14*sin(a),0.45*sin(a),0.086,light));
+      box(-0.14,0.18,0.31,0.18,0.095,0.07,light);
+      break;
+    case "vortex":
+      for (const [w,h] of [[0.46,0.25],[0.33,0.4],[0.26,0.48]] as const) box(0,0,0,w,h,w);
+      for (const dir of [-1,1]) arc(48,(a,t)=>dot(t*0.49*cos(a*1.5)*dir,t*0.49*sin(a*1.5)*dir,0.16*cos(a),0.045+0.055*t,dir>0?main:light));
+      break;
+    case "ring": case "shield": case "web":
+      arc(40,(a,_,i)=>{
+        dot(cos(a)*0.47,sin(a)*0.47,form==="ring"?0.08*sin(a*2):0,0.079,i%5?main:light);
+        if (form==="ring") return;
+        dot(cos(a)*0.27,sin(a)*0.27,0.07,0.06,light);
+        if (i%5===0) for (let k=1;k<10;k++) dot(cos(a)*k*0.05,sin(a)*k*0.05,0.12-k*0.012,0.052);
+      });
+      if (form==="shield") {
+        box(0,0,0,0.76,0.62,0.08);
+        box(0,0,0,0.58,0.8,0.08);
+        dot(0,0,0.08,0.2,light);
+      }
+      break;
+    case "beam": case "bolt": case "chain": case "arrows":
+      if (form==="beam") {
+        box(0,0,0.5,0.14,0.14,1,light);
+        arc(6,a=>box(cos(a)*0.095,sin(a)*0.095,0.5,0.055,0.055,1));
+      } else if (form==="arrows") {
+        box(0,0,0.47,0.055,0.055,0.94);
+        for(let i=0;i<4;i++) dot(0,0,0.84+i*0.045,0.18-i*0.04,light);
+        box(0,0,0.1,0.15,0.04,0.2,light);
+      } else if(form==="chain") {
+        for(let i=0;i<7;i++) arc(12,a=>dot(i%2?0:0.056*cos(a),i%2?0.056*cos(a):0,i/7+0.07+0.083*sin(a),0.045,i%2?main:light));
+      } else {
+        for (let i=0;i<36;i++) {
+          const t=i/36, x=sin(t*29)*0.085, y=sin(47*t)*0.062;
+          dot(x,y,t,0.087);
+          dot(x,y+0.03,t,0.055,light);
+          if (i%12<7) dot(x+(i%12)*0.031,y,t,0.04,light);
+        }
+      }
+      break;
+    case "blade":
+      box(0,0.47,0,0.084,0.94,0.055);
+      box(-0.045,0.54,0,0.036,0.91,0.05,light);
+      box(0,0.12,0,0.28,0.055,0.09,light);
+      break;
+    case "slash": case "wave": case "claws":
+      for (let j=0;j<(form==="claws"?3:1);j++) arc(32,(_,t)=>{
+        const a=(t-0.5)*2.9, x=sin(a)*0.53, y=(cos(a)-0.6)*0.46+j*0.15;
+        const w=0.035+0.105*sin(PI*t);
+        const z = form==="wave" ? 0.33*cos(a) : 0.11*sin(a*2);
+        box(x,y,z,0.055,w,form==="wave"?0.14:0.065);
+        dot(x,y+w*0.46,z+0.03,0.05,light);
+        if(form==="wave") dot(x,y+0.13+0.055*sin(32*t),z+0.06,0.075,light);
+      });
+      break;
+    case "flame":
+      // Staggered, tapered tongues around a bright core remain legible from the side.
+      arc(9,(a,_,i)=>{
+        const height = 0.38 + 0.2*(1+cos(a*3));
+        for(let k=0;k<6;k++) {
+          const t=k/6, radius=0.23+0.12*t, size=0.2-0.021*k;
+          dot(cos(a+t*0.48)*radius,-0.29+t*height,sin(a+t*0.48)*radius,size,k<2 && i%2 ? light : main);
+        }
+      });
+      for(let i=0;i<6;i++) dot(0.06*sin(i),-0.26+i*0.14,0,0.36-i*0.05,light);
+      break;
+    case "ice": case "shadow": case "wall":
+      for(let i=-4;i<=4;i++) {
+        const h=form==="wall"?0.95:0.32+0.36*Math.abs(cos(i*1.9))+0.32*(1-Math.abs(i)/4);
+        const x=i*0.11;
+        box(x,(h-1)/2,0,0.115,h,0.12);
+        box(x,h*0.27-0.5,0.075,0.084,h*0.54,0.05,light);
+        if(form==="shadow") dot(x+0.045,h-0.39,0,0.07,light);
+        if(form==="ice") box(x,h-0.47,0,0.052,0.12,0.08,light);
+      }
+      break;
+    case "fist":
+      box(0,0,0,0.79,0.57,0.58);
+      for(let j=0;j<4;j++) box(-0.31+j*0.205,0.11,0.26,0.18,0.46,0.27,light);
+      box(0.26,-0.17,0.29,0.44,0.19,0.24);
+      break;
+    case "wings":
+      for(const dir of [-1,1]) for(let j=0;j<8;j++) {
+        const x=(j+1)*0.055*dir;
+        box(x,j*0.043,0,0.069,0.46-j*0.029,0.055);
+        dot(x,j*0.032+0.19,0.03,0.067,light);
+      }
+      break;
+    case "dragon":
+      arc(38,(a,t)=>dot(0.31*sin(a),t-0.5,0.19*cos(a),0.064+t*0.145,t>0.72?light:main));
+      box(0,0.42,0.25,0.33,0.19,0.37);
+      for(const dir of [-1,1]) {
+        dot(0.12*dir,0.46,0.43,0.07,light);
+        box(0.12*dir,0.57,0.11,0.06,0.21,0.08,light);
+      }
+      break;
+    case "smoke": case "petals": case "burst": case "stars":
+      arc(19,(a,_,i)=>{
+        const r=0.3+0.19*cos(7*a), x=r*cos(a), y=r*sin(a), z=0.21*sin(5*a), c=i%3?main:light;
+        if(form==="burst") for(let k=2;k<=6;k++) dot(x*k/6,y*k/6,z*k/6,0.1-k*0.009,k<4?light:c);
+        if(form==="smoke") dot(x,y,z,0.22+0.09*sin(3*a),c);
+        if(form==="petals") box(x,y,z,0.074,0.044,0.088,c);
+        if(form==="stars") {box(x,y,z,0.045,0.15,0.045,c); box(x,y,z,0.12,0.045,0.045,light);}
+      });
+      break;
+  }
+  return out;
 }

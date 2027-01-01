@@ -1,5 +1,4 @@
 import { originalHeroStyle, ORIGINAL_SIGNATURE_DURATION_S } from "../../assets/originalHeroStyle";
-import { suppliedSignatureEffect } from "./suppliedSignatureEffect";
 
 const FULL_CIRCLE_RAD = Math.PI * 2;
 const EFFECT_START_S = 0.6;
@@ -14,7 +13,6 @@ export type SignatureEffect = { colour: string; alpha: number; points: readonly 
 
 /** Nine silhouettes, following the same charge, bloom and fade timing as the 3D clip. */
 export function originalSignatureEffect(id: string | undefined, elapsedS: number | undefined): SignatureEffect | undefined {
-  if (id?.startsWith("character-supplied-")) return suppliedSignatureEffect(id, elapsedS);
   const style = originalHeroStyle(id);
   if (!style || elapsedS === undefined || !Number.isFinite(elapsedS) || elapsedS < 0) return;
   const phaseS = elapsedS % ORIGINAL_SIGNATURE_DURATION_S;

@@ -1,33 +1,57 @@
-import { suppliedMoveStyle } from "../../assets/suppliedMoveStyles";
-import type { SignatureEffect, SignaturePoint } from "./originalSignatureEffect";
+import { ART_LIFT, facingOf, placementOf } from "@gammyverse/shared";
+import { suppliedMoveGeometry } from "../../assets/suppliedMoveGeometry";
+import { cuesOf, LOOP_S, sample, sequenceFor } from "../../assets/signatures/timeline";
 
-const TAU_RAD = Math.PI * 2, DURATION_S = 3, CHARGE_S = 0.5, FADE_S = 2.6;
-/** Canvas counterparts of the weapon arcs, lightning, spheres and silhouettes in the uploaded actions. */
-export function suppliedSignatureEffect(id: string | undefined, elapsedS: number | undefined): SignatureEffect | undefined {
-  const style = suppliedMoveStyle(id);
-  if (!style || elapsedS === undefined || !Number.isFinite(elapsedS) || elapsedS < 0) return;
-  const phaseS = elapsedS % DURATION_S;
-  if (phaseS <= CHARGE_S || phaseS >= FADE_S) return;
-  const t = (phaseS - CHARGE_S) / (FADE_S - CHARGE_S), spin = t * TAU_RAD;
-  const r = 0.48 + style.variant * 0.012, points: SignaturePoint[] = [];
-  for (let i = 0; i <= 36; i++) {
-    const n = i / 36, a = n * TAU_RAD, x = Math.cos(a), y = Math.sin(a);
-    switch (style.kind) {
-      case "beam": points.push({ x: (n * 2 - 1) * r * 1.5, y: Math.sin(n * TAU_RAD * 4 + spin) * 0.055 - 0.15 }); break;
-      case "orb": points.push({ x: Math.cos(a + spin) * r * Math.sin(n * Math.PI), y: Math.sin(a + spin) * r }); break;
-      case "slash": points.push({ x: Math.sin((n - 0.5) * Math.PI * 1.4) * r * 1.5, y: Math.cos((n - 0.5) * Math.PI * 1.4) * -r }); break;
-      case "lightning": points.push({ x: (n * 2 - 1) * r, y: (i % 2 ? 0.23 : -0.23) * Math.sin(n * Math.PI) }); break;
-      case "shadow": points.push({ x: (n * 2 - 1) * r, y: 0.5 - Math.abs(Math.sin(n * Math.PI * 5)) * r }); break;
-      case "burst": points.push({ x: x * r * (i % 2 ? 0.55 : 1.3), y: y * r * (i % 2 ? 0.55 : 1.3) }); break;
-      case "petals": points.push({ x: Math.cos(a * 3 + spin) * r * n, y: Math.sin(a * 3 + spin) * r * n }); break;
-      case "ice": points.push({ x: Math.round(x * 3) / 3 * r, y: Math.round(y * 3) / 3 * r }); break;
-      case "claws": points.push({ x: (Math.floor(n * 3) - 1) * 0.18, y: (n * 3 % 1 - 0.5) * r * 1.8 }); break;
-      case "web": points.push({ x: x * r * (i % 3 === 0 ? 0.35 : 1), y: y * r * (i % 3 === 0 ? 0.35 : 1) }); break;
-      default: points.push({ x: x * r, y: y * r * (style.kind === "shield" ? 1.2 : 0.45) });
+type Pixel = { x:number; y:number; w:number; h:number; colour:string; depth:number };
+/** Project the same local voxels and animated pivots as the rig onto the map's oblique camera. */
+export function suppliedSignatureEffect(id: string | undefined, elapsedS: number | undefined, rotation = 0) {
+  if (elapsedS === undefined || !Number.isFinite(elapsedS) || elapsedS < 0) return;
+  const sequence = sequenceFor(id);
+  if (!sequence) return;
+  const facing = facingOf(rotation), t = elapsedS % LOOP_S, angle = facing*Math.PI/2;
+  // personSprite mirrors the entire pose when facing east. Reflect the local X axis
+  // after the layer turn, so projectiles stay on the same side as the casting hand.
+  const mirror = facing === 1 ? -1 : 1;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const pixels: Pixel[] = [];
+  for (const layer of sequence.layers) {
+    const keys = cuesOf(layer);
+    if (t <= keys[0]![0] || t >= keys[keys.length-1]![0]) continue;
+    const k = sample(keys,t,10), sx = k[4]!, sy = k[8]!, sz = k[9]!;
+    if (sx<=0 || sy<=0 || sz<=0) continue;
+    const m = placementOf({turn:[k[5]!,k[6]!*mirror+angle,k[7]!*mirror]},[0,0,0]);
+    const x0 = c*k[1]!*mirror+s*k[3]!, z0 = -s*k[1]!*mirror+c*k[3]!, y0 = z0-ART_LIFT*k[2]!;
+    const ax = m[0]*sx, bx = m[1]*sy, cx = m[2]*sz;
+    const ay = (m[6]-ART_LIFT*m[3])*sx, by = (m[7]-ART_LIFT*m[4])*sy, cy = (m[8]-ART_LIFT*m[5])*sz;
+    for (const [x,y,z,w,h,d,colour] of suppliedMoveGeometry(layer)) {
+      // Split elongated boxes along their long axis to preserve thin diagonal blades and rays.
+      const length = Math.max(w,h,d), steps = Math.ceil(length/0.1);
+      const dx = w===length?w/steps:0, dy = !dx && h===length?h/steps:0, dz = dx||dy?0:d/steps;
+      const width = Math.abs(ax)*(dx||w)+Math.abs(bx)*(dy||h)+Math.abs(cx)*(dz||d);
+      const height = Math.abs(ay)*(dx||w)+Math.abs(by)*(dy||h)+Math.abs(cy)*(dz||d);
+      for(let i=0;i<steps;i++) {
+        const f=i-(steps-1)/2, u=(x+f*dx)*mirror, v=y+f*dy, q=z+f*dz;
+        pixels.push({x:x0+ax*u+bx*v+cx*q,y:y0+ay*u+by*v+cy*q,w:width,h:height,colour,
+          depth:z0+m[6]*sx*u+m[7]*sy*v+m[8]*sz*q});
+      }
     }
   }
-  return { colour: style.colour, alpha: Math.min(0.95, t * 5, (1 - t) * 5), points, sparks: Array.from({ length: 7 }, (_, i) => {
-    const a = i / 7 * TAU_RAD + spin;
-    return { x: Math.cos(a) * r * 1.3, y: Math.sin(a) * r * 0.7 };
-  }) };
+  if (pixels.length) return pixels.sort((a,b)=>a.depth-b.depth);
+}
+
+export function paintSignature(ctx: CanvasRenderingContext2D, pixels: readonly Pixel[], x:number, y:number, pxPerM:number, behind:boolean) {
+  ctx.save();
+  const opacity = ctx.globalAlpha;
+  for (const p of pixels) {
+    if ((p.depth<0)!==behind) continue;
+    ctx.fillStyle = p.colour;
+    const w = Math.max(1,p.w*pxPerM), h = Math.max(1,p.h*pxPerM);
+    const left = Math.round(x+p.x*pxPerM-w/2), top = Math.round(y+p.y*pxPerM-h/2);
+    const halo = Math.min(w,h)*0.42;
+    ctx.globalAlpha = opacity*0.12;
+    ctx.fillRect(left-halo,top-halo,w+2*halo,h+2*halo);
+    ctx.globalAlpha = opacity*0.92;
+    ctx.fillRect(left,top,w,h);
+  }
+  ctx.restore();
 }

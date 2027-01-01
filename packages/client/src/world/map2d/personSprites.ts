@@ -1,4 +1,4 @@
-import { facingOf, characterLook, heldPart, personSprite, personSpriteParts, pictureOf, poseOf, type PersonMoment, type PersonSpriteParts } from "@gammyverse/shared";
+import { facingOf, characterLook, heldPart, personSprite, personSpriteParts, pictureOf, poseOf, type PersonPose, type PersonMoment, type PersonSpriteParts } from "@gammyverse/shared";
 import { FigurePictures, type FigureDrawing } from "./figurePictures";
 
 // People on the 2D map, painted from the same figures and poses as in 3D: one small picture per look, facing and moment.
@@ -16,9 +16,9 @@ function partsOf(characterId: string): PersonSpriteParts {
 export type PersonDrawing = FigureDrawing & { rotationRad: number };
 
 /** Draws somebody. Until the first picture is painted that is a plain figure, never an empty place. */
-export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, wanted: PersonMoment, { rotationRad, ...drawing }: PersonDrawing): void {
+export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, wanted: PersonMoment, { rotationRad, ...drawing }: PersonDrawing, signature?: {id:string; pose:PersonPose}): void {
   const facing = facingOf(rotationRad), { id, moment } = pictureOf(wanted);
-  const shown = pictures.draw(ctx, characterId, facing, id, () => { const pose = poseOf(moment); return personSprite(partsOf(characterId), pose, facing, moment.thing && heldPart(moment.thing, pose.inUse)); }, drawing);
+  const shown = pictures.draw(ctx, characterId, facing, signature?.id ?? id, () => { const pose = signature?.pose ?? poseOf(moment); return personSprite(partsOf(characterId), pose, facing, !signature && moment.thing ? heldPart(moment.thing, pose.inUse) : undefined); }, drawing);
   if (!shown) drawPlainFigure(ctx, drawing.x, drawing.y, drawing.pxPerM);
 }
 

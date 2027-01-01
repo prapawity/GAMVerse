@@ -1,6 +1,15 @@
 import type { PlatformFeatureFlags } from "../infra/platformFeatures.js";
 
 const FEATURE_KEYS: Record<string, keyof PlatformFeatureFlags> = {
+  "activity-race": "activityRace",
+  "activity-chess": "activityChess",
+  "activity-basketball": "activityBasketball",
+  "activity-kart": "activityKart",
+  "activity-tennis": "activityTennis",
+  "activity-badminton": "activityBadminton",
+  "activity-golf": "activityGolf",
+  "activity-football": "activityFootball",
+  "activity-pingpong": "activityPingpong",
   "map-editing": "mapEditing", "prop-editing": "propEditing", "google-sign-in": "googleSignIn", "office-creation": "officeCreation", registration: "registration",
 };
 

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerJumpKey } from "./jumpKey.js";
 
-function keyboard() {
+function keyboard(gameOwnsSpace?: () => boolean) {
   const handlers = new Map<string, (event: KeyboardEvent) => void>();
   let jumps = 0;
-  const stop = registerJumpKey({ addEventListener: (type: string, handler: unknown) => { handlers.set(type, handler as never); }, removeEventListener: (type: string) => { handlers.delete(type); } } as never, () => { jumps += 1; });
+  const stop = registerJumpKey({ addEventListener: (type: string, handler: unknown) => { handlers.set(type, handler as never); }, removeEventListener: (type: string) => { handlers.delete(type); } } as never, () => { jumps += 1; }, gameOwnsSpace);
   /** True when the browser no longer does its own thing with the key. */
   const press = (type: "keydown" | "keyup", more: Record<string, unknown> = {}) => {
     let prevented = false;
@@ -14,6 +14,16 @@ function keyboard() {
   };
   return { press, stop, handlers, jumps: () => jumps };
 }
+
+test("basketball receives both Space edges even when jump registered first", () => {
+  let playing = true;
+  const { press, jumps } = keyboard(() => playing);
+  assert.deepEqual([press("keydown"), press("keydown", { repeat: true }), press("keyup")], [false, false, false]);
+  assert.equal(jumps(), 0);
+  playing = false;
+  assert.equal(press("keydown"), true);
+  assert.equal(jumps(), 1);
+});
 
 test("Space jumps once, also while it is held down, and never presses a button", () => {
   const { press, jumps, stop, handlers } = keyboard(), button = { closest: () => null, tagName: "BUTTON" };

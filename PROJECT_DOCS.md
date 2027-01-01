@@ -5,6 +5,25 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+New office drafts and generated village moves and expansions use shared `addTemplateSports` after generation. The park uses catalogue footprints, keeps existing room coordinates and extends the map south or east within storage limits. Activity switches participate in the draft cache and the server generates relocation previews and confirmations with current flags. Loading saved layouts and restoring archived versions skip this step.
+
+Kart racing uses the activity lifecycle and `activity_kart` platform switch. Drivers send throttle, steering and drift intent. The room advances each kart on an assisted oval, expires stale input and determines lap counts, boost and finish order. Office avatars stay at the venue while the 2D, chase and cockpit views render kart positions from the shared race snapshots.
+
+Singles tennis uses the shared racket controls and the `activity_tennis` switch. The room resolves stroke reach, net crossings, bounces, scores and the next server. The three views use the same timed stroke events and ball snapshots for animation and landing guidance.
+
+Football shares the office activity lifecycle and the `activity_football` platform switch. The room assigns teams, resolves possession, passes, tackles and shots, and resets play after a goal. The 2D, third-person and first-person renderers animate the same timed ball state. Only participants get the fitted 2D pitch view outside the editor.
+
+Mini golf uses one ball per session in the activity snapshot. The browser sends a course-relative aim angle and power. The server checks reach and simulates rolling, rail rebounds, cup capture and strokes. The same aim reference feeds the 2D and 3D views. Migration 060 adds the activity_golf platform switch.
+
+Table tennis uses the shared pingpong rules and the office activity channel. The first player takes the end nearest them and serves. The server checks the player’s end, bounce order and reach for each stroke. The scene and score controls use the same snapshots in 2D, third person and first person. Migration 059 adds the activity_pingpong platform flag.
+
+The third-person sports camera frames the court from the participant’s side. In first person the camera aligns once on entry and leaves free look active. The hand view uses server action timestamps, and the offscreen indicator tracks the rendered ball or shuttle. Badminton uses a server-side 500 ms input buffer and checks reach at contact. Basketball uses a shared distance-based shot timing target for the client meter and server release judgement.
+
+### Office activities
+
+Map editors place map-component voxel props using the versioned prop save path. Activity switches are independent platform flags (migrations 057 and 058). Badminton singles uses server positions and facing to validate hits and simulate shuttle flight, net contact and scoring. The 2D and 3D views share a room-clock flight projection. Colyseus hosts transient matches keyed by prop ID. The room checks active membership, server positions and feature availability, publishes snapshots and invalidates matches when a placement changes. Chess uses chess.js on the server. The physical board sends source and destination squares using server-provided legal moves. Basketball simulates one shared ball in court-local coordinates. The server validates possession, passes, steals, shot timing and defensive deflections against avatar positions. It tracks two teams of up to three and publishes the score, ball state and timed actions. Clients use the room clock for basketball poses over normal locomotion and blend catches into dribbling on possession changes. The server checks the active block interval at ball contact within each simulation step. The six-player basketball contract runs on both Colyseus and office-v1. While playing basketball, the jump listener gives both Space events to the game. The experimental Rust server understands the wire frames and reports that gameplay requires Colyseus.
+
+
 ### Password recovery
 
 The public request endpoint returns the same accepted response for recognized and unknown valid usernames. Only maintainers can list pending requests. Issuing a reset link clears the pending request in the same transaction. A request is not proof of identity.
@@ -455,6 +474,11 @@ each. Two participants per room sent test tones to the other 13. All 260 audio p
 room in the samples. This trial did not measure rendering on 140 devices.
 
 ## Open work
+
+
+
+
+
 
 ### UI refactor — Phase 1 design proposal
 

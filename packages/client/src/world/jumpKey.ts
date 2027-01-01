@@ -12,15 +12,19 @@ function ownsSpace(target: Target) {
  * or Alt it belongs to the computer (Ctrl and Space changes the language on many Macs) and nobody jumps.
  * `jump` decides whether the person can jump now; it gets the element that had the focus.
  */
-export function registerJumpKey(windowTarget: Pick<Window, "addEventListener" | "removeEventListener">, jump: (focused: Element | null) => void): () => void {
+export function registerJumpKey(
+  windowTarget: Pick<Window, "addEventListener" | "removeEventListener">,
+  jump: (focused: Element | null) => void,
+  gameOwnsSpace: () => boolean = () => false,
+): () => void {
   const keyDown = (event: KeyboardEvent) => {
-    if (event.code !== "Space" || isKeyChord(event) || ownsSpace(event.target as Target)) return;
+    if (event.code !== "Space" || gameOwnsSpace() || isKeyChord(event) || ownsSpace(event.target as Target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (!event.repeat) jump(typeof (event.target as Target)?.closest === "function" ? event.target as Element : null);
   };
   const keyUp = (event: KeyboardEvent) => {
-    if (event.code !== "Space" || ownsSpace(event.target as Target)) return;
+    if (event.code !== "Space" || gameOwnsSpace() || ownsSpace(event.target as Target)) return;
     // Browsers press a focused button when Space comes up, also when it went down together with Ctrl.
     event.preventDefault();
     event.stopImmediatePropagation();

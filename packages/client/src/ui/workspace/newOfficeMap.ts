@@ -1,4 +1,5 @@
 import { CAMPUS_MAX_TEAM_PEOPLE, MAX_TEAM_PEOPLE, MIN_OFFICE_TEAM_PEOPLE, SUGGESTED_TEAM_PEOPLE_COUNT, campusTeamZonesFit, officeDesksPerTeam, createCampusOfficeDraft, generateGardenTown, generateResidentialVillage, RESIDENTIAL_VILLAGE_MAX_PEOPLE, residentialVillageTeamLimit, TOWN_MAX_PEOPLE, townTeamLimit, villageVariantForOffice, type RoomLayout, type VillageLanguage } from "@gammyverse/shared";
+import { addTemplateSports } from "@gammyverse/shared";
 import { sayNow } from "../words/sayNow";
 import { sayer, type PlainKey, type WordKey } from "../words/words";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
@@ -89,8 +90,8 @@ export function officeTeamCount(people: number, chosen: number | null, kind: New
 }
 
 /** `language`: the places of a village get their names in it, and keep them. The names of a space campus are translated when they are shown (places/campusNames.ts). */
-export type NewOfficeInputs = { kind: NewOfficeMapKind; people: number; teamNames: readonly string[]; seed: number; language: VillageLanguage };
-export function newOfficeMap({ kind, people, teamNames, seed, language }: NewOfficeInputs): RoomLayout {
+export type NewOfficeInputs = { kind: NewOfficeMapKind; people: number; teamNames: readonly string[]; seed: number; language: VillageLanguage; disabledActivityAssets?: readonly string[] };
+export function newOfficeMap({ kind, people, teamNames, seed, language, disabledActivityAssets = [] }: NewOfficeInputs): RoomLayout {
   const teamCount = teamNames.length, say = sayer(language);
   const { desks: peoplePerTeam, valid } = officeCreationCounts(people, teamCount, kind);
   if (Number.isNaN(peoplePerTeam)) throw new Error(say("create.teamTooLarge", { most: teamPeopleLimit(kind) }));
@@ -99,10 +100,11 @@ export function newOfficeMap({ kind, people, teamNames, seed, language }: NewOff
     if (kind === "village" && correction.teams === null) throw new Error(say("create.villageTooLarge"));
     throw new Error(correction.problem);
   }
+  const sports = (layout: RoomLayout) => addTemplateSports(layout, asset => !disabledActivityAssets.includes(asset));
   if (kind === "village") {
     const variant = villageVariantForOffice(people, teamCount);
-    return generateResidentialVillage({ totalPeople: people, teamCount, peoplePerTeam, teamNames, seed, language, ...(variant ? { variant } : {}) }).layout;
+    return sports(generateResidentialVillage({ totalPeople: people, teamCount, peoplePerTeam, teamNames, seed, language, ...(variant ? { variant } : {}) }).layout);
   }
-  if (kind === "town") return generateGardenTown({ totalPeople: people, teamCount, peoplePerTeam, teamNames, seed, language }).layout;
-  return createCampusOfficeDraft({ totalPeople: teamCount * peoplePerTeam, peoplePerTeam, teamCount, teamNames: [...teamNames], seed }, "empty").layout;
+  if (kind === "town") return sports(generateGardenTown({ totalPeople: people, teamCount, peoplePerTeam, teamNames, seed, language }).layout);
+  return sports(createCampusOfficeDraft({ totalPeople: teamCount * peoplePerTeam, peoplePerTeam, teamCount, teamNames: [...teamNames], seed }, "empty").layout);
 }

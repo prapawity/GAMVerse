@@ -1,13 +1,15 @@
+import type { ActivityFeature } from "@gammyverse/shared";
 import { sayNow } from "../words/sayNow";
 import { requestJson } from "../entry/plainRequest";
 
 export type PlatformFeatureKey =
+  | ActivityFeature
   | "mapEditing"
   | "propEditing"
   | "googleSignIn"
   | "officeCreation"
   | "registration";
-export type PlatformFeatures = {
+export type PlatformFeatures = Partial<Record<ActivityFeature, boolean>> & {
   mapEditing: boolean;
   propEditing: boolean;
   officeCreation: boolean;
@@ -18,6 +20,15 @@ export type PlatformFeatures = {
 type Request = { signal?: AbortSignal; fetcher?: typeof fetch };
 
 const FEATURE_PATHS: Record<PlatformFeatureKey, string> = {
+  activityRace: "activity-race",
+  activityChess: "activity-chess",
+  activityBasketball: "activity-basketball",
+  activityKart: "activity-kart",
+  activityTennis: "activity-tennis",
+  activityBadminton: "activity-badminton",
+  activityPingpong: "activity-pingpong",
+  activityGolf: "activity-golf",
+  activityFootball: "activity-football",
   mapEditing: "map-editing",
   propEditing: "prop-editing",
   googleSignIn: "google-sign-in",
@@ -29,6 +40,15 @@ export const PLATFORM_FEATURE_KEYS: readonly PlatformFeatureKey[] = [
   "officeCreation",
   "mapEditing",
   "propEditing",
+  "activityRace",
+  "activityChess",
+  "activityBasketball",
+  "activityKart",
+  "activityTennis",
+  "activityBadminton",
+  "activityPingpong",
+  "activityGolf",
+  "activityFootball",
   "googleSignIn",
 ];
 

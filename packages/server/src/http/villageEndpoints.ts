@@ -3,6 +3,7 @@ import {
   isVillagePlacement,
   isVillageSwitch,
   readVillageTarget,
+  type ActivityFeature,
   type VillageProblemCode,
   type VillageShelf,
   type VillageStatus,
@@ -40,7 +41,7 @@ type App = Record<"get" | "post", (path: string, handler: Handler) => void>;
 type Dependencies = {
   session(request: HttpRequest): Promise<{ username: string } | null>;
   repository: Pick<VillageRepository, "read" | "switch" | "placeShelf">;
-  flags(): Promise<{ mapEditing: boolean; propEditing: boolean }>;
+  flags(): Promise<{ mapEditing: boolean; propEditing: boolean } & Partial<Record<ActivityFeature, boolean>>>;
   people: typeof askForStandingPeople;
   notify(officeId: string): Promise<unknown>;
 };
@@ -89,6 +90,7 @@ export function registerVillageEndpoints(app: App, notify: Dependencies["notify"
   const allowChange = async (map: boolean) => {
     const flags = await d.flags();
     if (!flags.propEditing || (map && !flags.mapEditing)) throw new VillageProblem("disabled", "Editing is disabled for now.");
+    return flags;
   };
   // The repository checks the real owner on each read and again under the write locks. A platform role is not a substitute.
   route("get", "", async (actor, id) => villageStatus(await d.repository.read(actor, id, false)));
@@ -96,14 +98,14 @@ export function registerVillageEndpoints(app: App, notify: Dependencies["notify"
     const language = request.query?.language;
     const target = readVillageTarget(request.query);
     if (!isVillageLanguage(language) || target === null) throw invalid();
-    await allowChange(true);
+    const flags = await allowChange(true);
     const source = await d.repository.read(
       actor,
       id,
       target?.action !== "expand",
       target?.action === "history" ? target.archiveId : undefined,
     );
-    return previewOfficeSwitch(source, language, target);
+    return previewOfficeSwitch(source, language, target, flags);
   });
   route("get", "/shelf", async (actor, id): Promise<VillageShelf> => {
     const { state, versions, shelf } = await d.repository.read(actor, id, false);
@@ -111,13 +113,13 @@ export function registerVillageEndpoints(app: App, notify: Dependencies["notify"
   });
   route("post", "", async (actor, id, { body }) => {
     if (!isVillageSwitch(body)) throw invalid();
-    await allowChange(true);
+    const flags = await allowChange(true);
     const current = await d.repository.switch(
       actor,
       id,
       body.action,
       body.versions,
-      (source) => planOfficeSwitch(source, body.language, body),
+      (source) => planOfficeSwitch(source, body.language, body, flags),
       body.archiveId,
     );
     propAuthors.forget(id);

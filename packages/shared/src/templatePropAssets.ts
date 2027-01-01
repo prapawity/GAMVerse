@@ -1,3 +1,4 @@
+import { activityFeature } from "./activityFeatures.js";
 import { TEMPLATE_PROP_ASSETS } from "./templatePropAssets.generated.js";
 import { LEGACY_TRANSPORTERS, TRANSPORTERS } from "./transporters.js";
 
@@ -7,5 +8,5 @@ const mounts = new Set<string>(TRANSPORTERS.map(item => item.id));
 
 /** Limits new placement menus. Catalog lookup still supports every saved prop. */
 export function isTemplatePropAsset(asset: string): boolean {
-  return !legacyTransporters.has(asset) && (mounts.has(asset) || referencedAssets.has(asset));
+  return !legacyTransporters.has(asset) && (activityFeature(asset) !== undefined || mounts.has(asset) || referencedAssets.has(asset));
 }

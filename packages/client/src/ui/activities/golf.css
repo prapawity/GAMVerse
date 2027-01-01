@@ -1,0 +1,26 @@
+.activity-controls-golf { align-items: stretch; flex-wrap: nowrap; }
+.activity-controls-golf .golf-turn { flex-direction: column; touch-action: none; user-select: none; padding-inline: var(--s2); }
+.activity-controls-golf .golf-putt { width: min(15rem, 52vw); min-width: 0; }
+.activity-controls-golf .activity-charge { min-width: 0; }
+.activity-controls-golf .activity-receive { align-self: center; }
+@media (min-width: 701px) {
+  .activity-controls.activity-controls-golf { left: auto; right: var(--s3); transform: none; }
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+  .activity-controls-golf .golf-putt { width: 9rem; }
+}
+@media (max-width: 700px) {
+  .activity-table-eyes .activity-controls-golf .golf-turn { flex: 0 0 var(--target); }
+}
+.golf-scores { display: flex; gap: var(--s2); white-space: nowrap; max-width: 47vw; overflow-x: auto; pointer-events: auto; }
+.golf-scores > * { flex: none; }
+@media (max-width: 700px) {
+  .activity-table-eyes .activity-score:has(.golf-scores) { column-gap: var(--s2); row-gap: var(--s1); }
+  .activity-table-eyes .golf-scores {
+    order: 1;
+    flex-basis: 100%;
+    max-width: calc(100vw - 56px);
+    font-size: var(--t-text);
+  }
+  .activity-table-eyes .golf-scores strong { order: -1; }
+}

@@ -6,6 +6,7 @@ import { blit, inSteps, markMissing, markMoving, pictureOnCanvas, pictureOnSheet
 import { SpriteOrders } from "./spriteOrders";
 import { paintSprite, spriteKey, spritePicture, type PixelPicture, type SpriteOrder, type SpritePixels } from "./spritePixels";
 import { SpriteThreads } from "./spriteThreads";
+import type { ActivitySpritePart } from "./map2dActivityParts";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
 // once per model and facing at 32 pixels per metre and then only enlarged, so every zoom shares one small picture.
@@ -26,6 +27,7 @@ export type ArtDrawing = ArtScale & {
   /** Rugs and floor tiles: no outline and no shadow. */
   flat?: boolean;
   part?: ArtPart;
+  activityPart?: ActivitySpritePart;
   /** The shared animation clock and this prop's place in the loop; without it nothing moves. */
   motion?: { tick: number; phase: number; /** It is too small to see it move: it keeps the light that it has at this tick. */ still?: boolean };
 };
@@ -42,9 +44,9 @@ const onCanvas = (picture: PixelPicture | null) => picture && pictureOnSheet(pic
 const onCanvases = ({ body, shadow, glow, blinkOff, steam }: SpritePixels): SpriteSet => ({ body: onCanvas(body), shadow: onCanvas(shadow), glow: onCanvas(glow), blinkOff: onCanvas(blinkOff), steam: onCanvas(steam) });
 
 /** The picture that a thing at this turn needs, or undefined when it has no model. */
-export function spriteOrder(asset: string, rotationRad: number, flat = false): SpriteOrder | undefined {
+export function spriteOrder(asset: string, rotationRad: number, flat = false, activityPart?: ActivitySpritePart): SpriteOrder | undefined {
   const id = boxModelFor(asset);
-  return id ? { id, quarter: quarterTurn(rotationRad), flat } : undefined;
+  return id ? { id, quarter: quarterTurn(rotationRad), flat, activityPart } : undefined;
 }
 /** Call it before and after the things of a frame are drawn: what they miss is painted next, whatever is nearest first. */
 export const beginArtFrame = (): void => orders.startFrame();
@@ -54,8 +56,8 @@ export function prepareArt(things: readonly SpriteOrder[]): void { if (threads.u
 /** Whether pictures that the last frame missed have arrived. */
 export const artRedrawDue = (nowMs: number): boolean => orders.redrawDue(nowMs);
 
-function spriteSet(asset: string, rotationRad: number, flat: boolean, x: number, y: number): SpriteSet | null | undefined {
-  const order = spriteOrder(asset, rotationRad, flat);
+function spriteSet(asset: string, rotationRad: number, flat: boolean, x: number, y: number, activityPart?: ActivitySpritePart): SpriteSet | null | undefined {
+  const order = spriteOrder(asset, rotationRad, flat, activityPart);
   if (!order) return undefined;
   const key = spriteKey(order), known = sets.get(key);
   if (known !== undefined) return known;
@@ -96,7 +98,7 @@ const GLOW_MAX_ALPHA = 0.3, BLINK_OFF_ALPHA = 0.6, STEAM_ALPHA = 0.7;
 /** Draws a model. False when it has none, or when its sprite is not painted yet. */
 export function drawArt(ctx: CanvasRenderingContext2D, asset: string, place: ArtDrawing): boolean {
   const { rotationRad, x, y, flat = false, part = "all", motion } = place;
-  const set = spriteSet(asset, rotationRad, flat, x, y);
+  const set = spriteSet(asset, rotationRad, flat, x, y, place.activityPart);
   if (!set?.body) return false;
   if (part !== "body" && set.shadow) blit(ctx, set.shadow, x, y, place);
   if (part === "ground") return true;

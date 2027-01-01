@@ -13,7 +13,7 @@ const OFFICE_NAME_MAX_CHARACTERS = 64;
 
 export interface CreateOfficeDialogProps {
   name: string; totalPeople: number; teamCount: number; teamNames: string[]; teamNamesValid: boolean; peoplePerTeam: number; inputsValid: boolean;
-  mapKind: NewOfficeMapKind; busy: boolean; error: string | null; creationEnabled: boolean | null;
+  mapKind: NewOfficeMapKind; busy: boolean; error: string | null; creationEnabled: boolean | null; templateReady?: boolean;
   onNameChange(value: string): void; onTotalPeopleChange(value: number): void; onTeamCountChange(value: number): void; onTeamNameChange(index: number, value: string): void;
   preview?: { layout: RoomLayout | null; loading: boolean; failed: boolean };
   onChooseTenTeams?(): void;
@@ -25,11 +25,11 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
   const say = useWords(), nameField = useRef<HTMLInputElement>(null);
   const most = maxPeopleForOfficeMap(props.mapKind);
   const correction = !props.inputsValid && peopleCountFits(props.totalPeople, most) ? teamCorrection(props.totalPeople, props.teamCount, props.mapKind) : null;
-  const whyNot = props.creationEnabled === false ? say("lobby.creationOff") : props.creationEnabled === null ? say("lobby.creationUnknown") : undefined;
+  const whyNot = props.creationEnabled === false ? say("lobby.creationOff") : props.creationEnabled === null ? say("lobby.creationUnknown") : props.templateReady === false ? say("create.previewLoading") : undefined;
   const shown = (count: number) => Number.isNaN(count) ? "" : String(count);
   return <CalmDialog title={say("entry.newOffice")} initialFocusRef={nameField} onClose={() => { if (!props.busy) props.onClose(); }} foot={<>
     {props.error && <EntryProblem text={props.error} />}
-    <Button wide kind="main" icon="plus" word={say(props.busy ? "create.making" : "create.make")} why={whyNot} busy={props.busy} stopped={!props.inputsValid || !props.teamNamesValid} onPress={props.onSubmit} />
+    <Button wide kind="main" icon="plus" word={say(props.busy ? "create.making" : "create.make")} why={whyNot} busy={props.busy} stopped={props.templateReady === false || !props.inputsValid || !props.teamNamesValid} onPress={props.onSubmit} />
   </>}>
     <form className="calm-form office-create" noValidate onSubmit={(event) => { event.preventDefault(); props.onSubmit(); }}>
       <p>{say(props.mapKind === "campus-empty" ? "create.emptyText" : "create.text", { least: MIN_OFFICE_TEAM_PEOPLE })}</p>

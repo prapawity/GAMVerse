@@ -1,3 +1,4 @@
+export * from "./activityFeatures.js";
 import { SUPPLIED_IDS } from "./people/looks/suppliedRoster.js";
 export { findHouses, houseAt, buildingAt, indoorVoiceRoomAt, rectOf as houseRect, near as nearHouseEdge, WALL_REACH_M as HOUSE_WALL_REACH_M, type Rect as HouseRect, type House } from "./indoorRooms.js";
 export { VehicleCollisionIndex, vehiclePoseOverrides, type VehiclePose, type VehiclePoseSource } from "./vehicleCollisionIndex.js";
@@ -667,3 +668,17 @@ export { VOXEL_ANIM, VOXEL_PROPS, VOXEL_PROP_CATALOG, VOXELS_PER_M, VoxelGrid, b
 export { generateResidentialVillage, RESIDENTIAL_VILLAGE_MAX_PEOPLE, residentialVillageTeamLimit, type ResidentialVillageInputs } from "./village/generateResidentialVillage.js";
 export { generateGardenTown } from "./town/generateGardenTown.js";
 export { isFloorOutsideMap } from "./mapBounds.js";
+export * from "./activities.js";
+export * from "./basketball.js";
+export * from "./badminton.js";
+
+export * from "./pingpong.js";
+
+export * from "./golf.js";
+
+export * from "./football.js";
+
+export * from "./tennis.js";
+
+export * from "./kart.js";
+export * from "./templateSports.js";

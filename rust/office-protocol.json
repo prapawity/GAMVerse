@@ -512,6 +512,20 @@
     },
     {
       "direction": "client",
+      "name": "activity-command",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d636f6d6d616e64222c227061796c6f6164223a7b2270726f704964223a22636f757274222c22616374696f6e223a2270617373222c2274617267657453657373696f6e4964223a22706572736f6e5f32227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-command",
+        "payload": {
+          "propId": "court",
+          "action": "pass",
+          "targetSessionId": "person_2"
+        }
+      }
+    },
+    {
+      "direction": "client",
       "name": "input",
       "hex": "01040d000000000000f03f000000000000000001000000000000000000e03f",
       "decoded": {
@@ -1060,6 +1074,89 @@
     },
     {
       "direction": "client",
+      "name": "basketball block",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d636f6d6d616e64222c227061796c6f6164223a7b2270726f704964223a22636f757274222c22616374696f6e223a22626c6f636b227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-command",
+        "payload": {
+          "propId": "court",
+          "action": "block"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "name": "badminton hit",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d636f6d6d616e64222c227061796c6f6164223a7b2270726f704964223a22636f757274222c22616374696f6e223a22686974227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-command",
+        "payload": {
+          "propId": "court",
+          "action": "hit"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "name": "badminton smash",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d636f6d6d616e64222c227061796c6f6164223a7b2270726f704964223a22636f757274222c22616374696f6e223a22736d617368227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-command",
+        "payload": {
+          "propId": "court",
+          "action": "smash"
+        }
+      }
+    },
+    {
+      "direction": "server",
+      "name": "badminton shuttle",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d7374617465222c227061796c6f6164223a7b2273657276657254696d654d73223a313030302c2261637469766974696573223a5b7b2270726f704964223a22636f757274222c226b696e64223a226261646d696e746f6e222c227068617365223a22706c6179696e67222c227374617274656441744d73223a313030302c22706c6179657273223a5b5d2c226261646d696e746f6e223a7b2273687574746c65223a7b22706f736974696f6e223a7b2278223a302c2279223a312c227a223a347d2c2276656c6f63697479223a7b2278223a302c2279223a302c227a223a307d2c2261744d73223a313030307d2c2273636f726573223a7b22626c7565223a302c226f72616e6765223a307d2c2273657276696e675465616d223a22626c7565222c227365727665526561647941744d73223a313030302c2272616c6c79223a66616c73652c22616374696f6e73223a7b7d7d7d5d7d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-state",
+        "payload": {
+          "serverTimeMs": 1000,
+          "activities": [
+            {
+              "propId": "court",
+              "kind": "badminton",
+              "phase": "playing",
+              "startedAtMs": 1000,
+              "players": [],
+              "badminton": {
+                "shuttle": {
+                  "position": {
+                    "x": 0,
+                    "y": 1,
+                    "z": 4
+                  },
+                  "velocity": {
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                  },
+                  "atMs": 1000
+                },
+                "scores": {
+                  "blue": 0,
+                  "orange": 0
+                },
+                "servingTeam": "blue",
+                "serveReadyAtMs": 1000,
+                "rally": false,
+                "actions": {}
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "client",
       "name": "auto-move single click",
       "hex": "01017b2274797065223a226576656e74222c226576656e74223a226175746f2d6d6f7665222c227061796c6f6164223a7b2278223a312c227a223a322c22646f75626c65436c69636b223a66616c73652c22726571756573744964223a22726571756573745f31227d7d",
       "decoded": {
@@ -1435,6 +1532,74 @@
         "payload": {
           "zoneIds": [
             "studio"
+          ]
+        }
+      }
+    },
+    {
+      "direction": "server",
+      "name": "activity-error",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d6572726f72222c227061796c6f6164223a7b226d657373616765223a22416374697669747920756e617661696c61626c652e227d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-error",
+        "payload": {
+          "message": "Activity unavailable."
+        }
+      }
+    },
+    {
+      "direction": "server",
+      "name": "activity-state",
+      "hex": "01017b2274797065223a226576656e74222c226576656e74223a2261637469766974792d7374617465222c227061796c6f6164223a7b2273657276657254696d654d73223a313233342c2261637469766974696573223a5b7b2270726f704964223a22636f757274222c226b696e64223a226261736b657462616c6c222c227068617365223a22706c6179696e67222c227374617274656441744d73223a313030302c22706c6179657273223a5b7b2273657373696f6e4964223a22706572736f6e5f31222c226e616d65223a2253616d222c2273636f7265223a322c227465616d223a22626c7565227d5d2c226261736b657462616c6c223a7b22616374696f6e73223a7b22706572736f6e5f31223a7b226b696e64223a22626c6f636b222c227374617274656441744d73223a313230307d7d2c2262616c6c223a7b22706f736974696f6e223a7b2278223a312c2279223a312c227a223a327d2c2276656c6f63697479223a7b2278223a312c2279223a312c227a223a327d2c226d6f6465223a2268656c64222c226f776e657253657373696f6e4964223a22706572736f6e5f31222c2261744d73223a313233347d2c2273636f726573223a7b22626c7565223a322c226f72616e6765223a307d2c2272656c656173656441744d73223a307d7d5d7d7d",
+      "decoded": {
+        "type": "event",
+        "event": "activity-state",
+        "payload": {
+          "serverTimeMs": 1234,
+          "activities": [
+            {
+              "propId": "court",
+              "kind": "basketball",
+              "phase": "playing",
+              "startedAtMs": 1000,
+              "players": [
+                {
+                  "sessionId": "person_1",
+                  "name": "Sam",
+                  "score": 2,
+                  "team": "blue"
+                }
+              ],
+              "basketball": {
+                "actions": {
+                  "person_1": {
+                    "kind": "block",
+                    "startedAtMs": 1200
+                  }
+                },
+                "ball": {
+                  "position": {
+                    "x": 1,
+                    "y": 1,
+                    "z": 2
+                  },
+                  "velocity": {
+                    "x": 1,
+                    "y": 1,
+                    "z": 2
+                  },
+                  "mode": "held",
+                  "ownerSessionId": "person_1",
+                  "atMs": 1234
+                },
+                "scores": {
+                  "blue": 2,
+                  "orange": 0
+                },
+                "releasedAtMs": 0
+              }
+            }
           ]
         }
       }

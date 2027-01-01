@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import {
+  activityFeature,
+  addTemplateSports,
+  type ActivityFeature,
   isTenTeamVillage,
   moveOfficeToVillage,
   teamHouses,
@@ -18,6 +21,8 @@ import { furnishVillage } from "./villageFurniture.js";
 
 type Plan = VillageDestination & { action: VillageAction; placed: number };
 type Selection = { plan: Plan; issues?: VillagePreviewIssue[]; limit?: boolean };
+type SportsFlags = Partial<Record<ActivityFeature, boolean>>;
+type SportsFilter = (asset: string) => boolean;
 
 export function villageStatus(source: VillageSnapshot): VillageStatus {
   const state = source.state === "original" && teamHouses(source.layout).length ? "native" : source.state;
@@ -30,7 +35,7 @@ export function villageStatus(source: VillageSnapshot): VillageStatus {
   };
 }
 
-function buildVillage(source: VillageSnapshot, language: VillageLanguage): Plan {
+function buildVillage(source: VillageSnapshot, language: VillageLanguage, enabled: SportsFilter): Plan {
   let moved;
   try {
     moved = moveOfficeToVillage(source.layout, {
@@ -43,19 +48,23 @@ function buildVillage(source: VillageSnapshot, language: VillageLanguage): Plan 
     throw error;
   }
   if (moved.issues.length) throw new VillageProblem("invalid", "The generated village is not usable.");
-  return { ...furnishVillage(source, moved.layout), action: "move" };
+  return { ...furnishVillage(source, addTemplateSports(moved.layout, enabled)), action: "move" };
 }
 
-function selectPlan(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget): Selection {
+function selectPlan(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget, flags?: SportsFlags): Selection {
+  const enabled = (asset: string) => {
+    const feature = activityFeature(asset);
+    return !!feature && (!flags || flags[feature] === true);
+  };
   const { state, tenTeams } = villageStatus(source);
   if (target?.action === "expand") {
     if (tenTeams) throw new VillageProblem("native", "This office already has a ten-team village.");
     const { layout, issues, limit } = tenTeamLayout(source, language);
-    return { plan: { ...furnishVillage(source, layout), action: "expand" }, issues, limit };
+    return { plan: { ...furnishVillage(source, addTemplateSports(layout, enabled)), action: "expand" }, issues, limit };
   }
   if (!target) {
     if (state === "native") throw new VillageProblem("native", "This office already uses a village.");
-    if (state === "original") return { plan: buildVillage(source, language) };
+    if (state === "original") return { plan: buildVillage(source, language, enabled) };
   }
   const archived = source.opposite;
   if (!archived || (target ? archived.id !== target.archiveId : archived.kind !== (state === "village" ? "original" : "village")))
@@ -67,8 +76,8 @@ function selectPlan(source: VillageSnapshot, language: VillageLanguage, target?:
 }
 
 /** Bind the choice and computed result to the preview. This comparison supplements owner and version checks under lock. */
-function prepare(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget) {
-  const choice = selectPlan(source, language, target);
+function prepare(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget, flags?: SportsFlags) {
+  const choice = selectPlan(source, language, target, flags);
   const review = reviewDestination(source, choice.plan.layout, choice.issues, choice.limit);
   const plan = { ...choice.plan, layout: review.layout };
   const { action, placed, layout, shelf } = plan;
@@ -101,18 +110,18 @@ function prepare(source: VillageSnapshot, language: VillageLanguage, target?: Vi
   return { plan, preview };
 }
 
-export function previewOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget): VillagePreview {
-  return prepare(source, language, target).preview;
+export function previewOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget, flags?: SportsFlags): VillagePreview {
+  return prepare(source, language, target, flags).preview;
 }
 
-export function planOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, request?: VillageSwitch): Plan {
+export function planOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, request?: VillageSwitch, flags?: SportsFlags): Plan {
   const target =
     request?.action === "expand"
       ? { action: "expand" as const }
       : request?.action === "history"
         ? { action: "history" as const, archiveId: request.archiveId! }
         : undefined;
-  const { plan, preview } = prepare(source, language, target);
+  const { plan, preview } = prepare(source, language, target, flags);
   if (preview.blocked) throw new VillageProblem(preview.blocked, "Resolve the listed problems before changing the layout.");
   if (request && (request.action !== plan.action || request.previewKey !== preview.previewKey))
     throw new VillageProblem("stale", "The selected layout has changed. Preview it again.");

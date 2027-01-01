@@ -22,7 +22,7 @@ fn equivalent(a: &Value, b: &Value) -> bool {
 fn every_golden_example_is_decoded_and_accepted_examples_reencode() {
     let corpus = corpus();
     let examples = corpus["examples"].as_array().expect("golden examples");
-    assert_eq!(examples.len(), 132);
+    assert_eq!(examples.len(), 139);
     for example in examples {
         let client = example["direction"] == "client";
         let bytes = bytes(example);

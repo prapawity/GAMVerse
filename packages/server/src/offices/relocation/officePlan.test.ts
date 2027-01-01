@@ -70,6 +70,7 @@ test("preview and commit use the same office, carry a laptop onto its owner's ne
     before = structuredClone(source);
   const preview = previewOfficeSwitch(source, "th");
   const { layout, shelf } = planOfficeSwitch(source, "th");
+  assert.equal(layout.props.filter(p => p.asset.startsWith("activity-")).length, 9);
   assert.deepEqual(source, before);
   assert.deepEqual(layout, preview.layout);
   assert.equal(preview.placed, 1);
@@ -92,6 +93,16 @@ test("preview and commit use the same office, carry a laptop onto its owner's ne
   assert.equal(shelf.find((item) => item.id === "v1")?.asset, prop("v1").asset);
   const ids = [...shelf, ...layout.props].map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("generated village preview and persisted props include only the enabled sports", () => {
+  const source = office();
+  const flags = { activityBasketball: true, activityKart: false };
+  const preview = previewOfficeSwitch(source, "en", undefined, flags);
+  const plan = planOfficeSwitch(source, "en", undefined, flags);
+  assert.deepEqual(plan.layout, preview.layout);
+  assert.deepEqual(plan.layout.props.filter(p => p.asset.startsWith("activity-")).map(p => p.asset), ["activity-basketball"]);
+  assert.deepEqual(plan.rawProps, plan.layout.props);
 });
 
 test("a furnished campus with one hundred people keeps every desk and every item, including generated furniture", () => {

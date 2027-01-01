@@ -20,6 +20,8 @@ export type VoxelPropDef = {
   /** Seat height in voxels: the prop offers "sit". Seats are drawn facing +z and turned to face -z, as seating expects. */
   seat?: number;
   build: (grid: VoxelGrid) => void;
+  /** Fine visual details narrower than one voxel, in local metres. */
+  details?: () => VoxelBox[];
 };
 
 export function buildVoxelProp(def: VoxelPropDef): VoxelGrid {
@@ -31,6 +33,7 @@ export function buildVoxelProp(def: VoxelPropDef): VoxelGrid {
 /** The prop's boxes in metres, centred, front facing the way the rest of the game expects (seats turned to -z). */
 export function voxelPropBoxes(def: VoxelPropDef): VoxelBox[] {
   const boxes = voxelBoxes(buildVoxelProp(def));
+  if (def.details) boxes.push(...def.details());
   return def.seat === undefined ? boxes : boxes.map(([x, y, z, w, h, d, c, a]) => [-x, y, -z, w, h, d, c, a]);
 }
 

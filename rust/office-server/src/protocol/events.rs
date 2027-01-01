@@ -54,6 +54,61 @@ pub(super) fn status(v: &Value) -> bool {
 fn reaction(v: &Value) -> bool {
     one(v, &["👍", "👏", "❤️", "😂", "🎉", "👋"])
 }
+fn activity_command(v: &Value) -> bool {
+    let square = |s: &Value| s.as_str().is_some_and(|s| matches!(s.as_bytes(), [b'a'..=b'h', b'1'..=b'8']));
+    if !object(v, &[
+        ("propId", |s| bounded(s, 1, 160)), ("action", |s| one(s, &["join", "leave", "watch", "start", "reset", "move", "pickup", "pass", "steal", "block", "charge", "release", "cancel-charge", "hit", "smash"])),
+        ("from", square), ("to", square), ("promotion", |s| one(s, &["q", "r", "b", "n"])),
+        ("yawRad", |n| n.as_f64().is_some_and(|x| x.abs() <= std::f64::consts::PI)),
+        ("elevationRad", |n| n.as_f64().is_some_and(|x| (0.2..=1.5).contains(&x))),
+        ("targetSessionId", |s| bounded(s, 1, 160)),
+    ], &["from", "to", "promotion", "yawRad", "elevationRad", "targetSessionId"]) { return false; }
+    match v["action"].as_str() {
+        Some("move") => square(&v["from"]) && square(&v["to"]),
+        Some("release") => finite(&v["yawRad"]) && finite(&v["elevationRad"]),
+        _ => true,
+    }
+}
+
+fn team(v: &Value) -> bool {
+    one(v, &["blue", "orange"])
+}
+
+fn basketball(v: &Value) -> bool {
+    object(v, &[
+        ("actions", |a| a.as_object().is_some_and(|entries| entries.len() <= 6 && entries.iter().all(|(id, action)| !id.is_empty() && units(id) <= 4096 && object(action, &[("kind", |s| one(s, &["pass", "shoot", "steal", "block"])), ("startedAtMs", finite)], &[])))),
+        ("ball", |b| object(b, &[
+            ("position", vector), ("velocity", vector), ("ownerSessionId", identifier),
+            ("mode", |s| one(s, &["loose", "held", "shot", "pass"])), ("atMs", finite),
+        ], &["ownerSessionId"])),
+        ("scores", |s| object(s, &[("blue", count), ("orange", count)], &[])),
+        ("winnerTeam", team), ("chargingSessionId", identifier), ("chargeStartedAtMs", finite),
+        ("releasedAtMs", finite), ("releasedBySessionId", identifier), ("shotBySessionId", identifier), ("shotTeam", team), ("shotPoints", count),
+    ], &["actions", "winnerTeam", "chargingSessionId", "chargeStartedAtMs", "releasedBySessionId", "shotBySessionId", "shotTeam", "shotPoints"])
+}
+
+fn badminton(v: &Value) -> bool {
+    object(v, &[
+        ("shuttle", |s| object(s, &[("position", vector), ("velocity", vector), ("atMs", finite)], &[])),
+        ("scores", |s| object(s, &[("blue", count), ("orange", count)], &[])),
+        ("servingTeam", team), ("serveReadyAtMs", finite), ("rally", boolean),
+        ("lastHitTeam", team), ("lastHitSessionId", identifier), ("winnerTeam", team),
+        ("actions", |a| a.as_object().is_some_and(|entries| entries.len() <= 2 && entries.iter().all(|(id, action)| !id.is_empty() && units(id) <= 4096 && object(action, &[("kind", |s| one(s, &["hit", "smash"])), ("startedAtMs", finite)], &[])))),
+    ], &["lastHitTeam", "lastHitSessionId", "winnerTeam"])
+}
+
+fn activity_snapshot(v: &Value) -> bool {
+    object(v, &[
+        ("propId", identifier), ("kind", |s| one(s, &["race", "chess", "basketball", "badminton"])),
+        ("phase", |s| one(s, &["waiting", "playing", "finished"])),
+        ("players", |a| list(a, |p| object(p, &[("sessionId", identifier), ("name", text), ("score", finite), ("finishedMs", finite), ("team", team)], &["finishedMs", "team"]), 1024)),
+        ("startedAtMs", finite), ("winnerSessionId", identifier), ("fen", text), ("message", text),
+        ("lastMove", |m| object(m, &[("from", identifier), ("to", identifier)], &[])),
+        ("basketball", basketball), ("badminton", badminton),
+        ("legalMoves", |moves| list(moves, |m| object(m, &[("from", identifier), ("to", identifier)], &[]), 1024)),
+    ], &["winnerSessionId", "fen", "message", "lastMove", "basketball", "badminton", "legalMoves"])
+}
+
 fn vector(v: &Value) -> bool {
     object(v, &[("x", finite), ("y", finite), ("z", finite)], &[])
 }
@@ -110,6 +165,7 @@ pub fn valid(name: &str, v: &Value, client: bool) -> bool {
 }
 fn client_event(name: &str, v: &Value) -> bool {
     match name {
+        "activity-command" => activity_command(v),
         "input" => input(v),
         "chat" => {
             object(
@@ -298,6 +354,8 @@ fn server_event(name: &str, v: &Value) -> bool {
         "ghost-mode-hint" | "vehicle-exited" | "booking-notices" => empty(v),
         "vehicle-interact-status" => object(v, &[("status", |x| one(x, &["entered", "occupied", "too-far"])), ("vehicleId", identifier)], &["vehicleId"]),
         "zone-locks" => object(v, &[("zoneIds", names)], &[]),
+        "activity-error" => object(v, &[("message", text)], &[]),
+        "activity-state" => object(v, &[("serverTimeMs", finite), ("activities", |a| list(a, activity_snapshot, 1024))], &[]),
         "platform-features" => object(v, &[("mapEditing", boolean), ("propEditing", boolean)], &[]),
         "desk-zone-updated" => object(v, &[("zoneId", identifier), ("name", text), ("ownerUsername", nullable_text)], &[]),
         "office-desks-changed" => object(v, &[("officeId", identifier), ("configVersion", count)], &[]),

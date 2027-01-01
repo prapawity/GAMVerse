@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { KENNEY_BLASTER_IDS, weaponAction, type RoomLayout } from "@gammyverse/shared";
+import { KENNEY_BLASTER_IDS, weaponAction, createBadmintonState, createBasketballState, type ActivitySnapshot, type RoomLayout } from "@gammyverse/shared";
 import * as THREE from "three";
 import { computeCameraFrame } from "../camera/cameraFrame";
 import type { CameraPose } from "../camera/cameraPose";
@@ -24,7 +24,7 @@ function office({ reduceMotion = false, layout = null as RoomLayout | null } = {
   const view = new FirstPersonView({ scene, camera, layout, mapOffset: { x: 0, z: 0 }, size: { width: 20, depth: 20 }, painted: false, lights: null, reduceMotion, yaw, models: new BlasterModels() });
   let nowMs = 1000;
   /** One frame of the world, in the order of the canvas. */
-  const frame = ({ on = true, keys = new Set<string>(), vehicle, toy = "" as const, own = ME, editing = false, signs = [], zoom = 0 }: { zoom?: number; on?: boolean; keys?: Set<string>; vehicle?: THREE.Object3D; toy?: typeof TOY | ""; own?: OwnPerson; editing?: boolean; signs?: FloatingSign[] } = {}) => {
+  const frame = ({ on = true, keys = new Set<string>(), vehicle, toy = "" as const, own = ME, editing = false, signs = [], zoom = 0, sports = [] }: { zoom?: number; on?: boolean; keys?: Set<string>; vehicle?: THREE.Object3D; toy?: typeof TOY | ""; own?: OwnPerson; editing?: boolean; signs?: FloatingSign[]; sports?: ActivitySnapshot[] } = {}) => {
     nowMs += FRAME_S * 1000;
     body.visible = !vehicle;
     other.visible = true;
@@ -36,7 +36,7 @@ function office({ reduceMotion = false, layout = null as RoomLayout | null } = {
     camera.lookAt(shown.lookAt);
     camera.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
-    return { shows: view.frame({ editing, body, ownId: "me", people, signs, toyId: toy, nowMs, deltaS: FRAME_S, aspect: 1.6 }), shown, target };
+    return { shows: view.frame({ sports, sportsNowMs: nowMs, editing, body, ownId: "me", people, signs, toyId: toy, nowMs, deltaS: FRAME_S, aspect: 1.6 }), shown, target };
   };
   const frames = (seconds: number, options: Parameters<typeof frame>[0] = {}) => { let last = frame(options); for (let i = 1; i < seconds / FRAME_S; i += 1) last = frame(options); return last; };
   return { view, camera, yaw, body, other, people, scene, frame, frames, now: () => nowMs };
@@ -251,3 +251,77 @@ test("own FPP hand items appear, clear for a toy or desk work, and return after 
   frames(0.2, { own: own({ motion: "stand" }) });
   assert.equal(held(), undefined);
 });
+
+test("first person sports equipment replaces weapons and restores them after leaving", () => {
+  const { frame, frames, view, scene, people } = office({ reduceMotion: true });
+  const badminton: ActivitySnapshot = { kind: "badminton", propId: "b", phase: "playing", startedAtMs: 0, players: [{ sessionId: "me", name: "Me", score: 0 }], badminton: createBadmintonState(0) };
+  const visible = (name: string) => { const node = view.hands.root.getObjectByName(name); return Boolean(node && view.hands.root.visible); };
+  let result = frame({ toy: TOY, sports: [badminton] });
+  assert.equal(result.shows.toy, false);
+  assert.ok(visible("first-person-badminton-racket"));
+  assert.equal(view.play(2000, scene, people, "me"), null);
+  const pingpong: ActivitySnapshot = { ...badminton, kind: "pingpong", badminton: undefined, pingpong: { ...createBadmintonState(0), bounces: 0, serveBouncePending: false } };
+  result = frame({ toy: TOY, sports: [pingpong] });
+  assert.equal(result.shows.toy, false);
+  assert.ok(visible("first-person-pingpong-paddle"));
+  assert.equal(view.play(2000, scene, people, "me"), null);
+  const basketball: ActivitySnapshot = { ...badminton, kind: "basketball", badminton: undefined, basketball: createBasketballState(0) };
+  basketball.basketball!.ball.ownerSessionId = "me";
+  result = frame({ toy: TOY, sports: [basketball] });
+  assert.equal(result.shows.toy, false);
+  assert.ok(visible("first-person-basketball"));
+  basketball.basketball!.ball.ownerSessionId = undefined;
+  frame({ sports: [basketball] });
+  assert.equal(visible("first-person-basketball"), false, "released ball belongs to world simulation");
+  result = frames(.1, { toy: TOY });
+  assert.equal(result.shows.toy, true);
+  assert.equal(visible("first-person-badminton-racket"), false);
+});
+
+test("table tennis eye view tips down once, keeps mouse look and restores the previous pitch on exit", () => {
+  const { view } = office({ reduceMotion: true });
+  const state: ActivitySnapshot = { kind: "pingpong", propId: "p", phase: "playing", startedAtMs: 0, players: [{ sessionId: "me", name: "Me", score: 0 }], pingpong: { ...createBadmintonState(0), bounces: 0, serveBouncePending: false } };
+  view.look(0, -15, 0.004);
+  const previous = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.ok(Math.abs(view.pitch + Math.PI / 15) < 1e-8);
+  view.look(0, 10, 0.004);
+  const looked = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.equal(view.pitch, looked);
+  view.prepareSportView("tpp", [state], "me");
+  assert.equal(view.pitch, previous);
+});
+
+test("golf eye view sees down the lane and restores free-look pitch after leaving", () => {
+  const { view } = office({ reduceMotion: true });
+  const state: ActivitySnapshot = { kind: "golf", propId: "g", phase: "playing", startedAtMs: 0, players: [{ sessionId: "me", name: "Me", score: 0 }], golf: { balls: {} } };
+  view.look(0, -15, 0.004);
+  const previous = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.ok(view.pitch < 0 && view.pitch > -Math.PI / 6);
+  view.look(0, 10, 0.004);
+  const looked = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.equal(view.pitch, looked);
+  view.prepareSportView("tpp", [state], "me");
+  assert.equal(view.pitch, previous);
+});
+test("football eye view preserves free look, restores pitch and blocks selected weapons", () => {
+  const { view, frame, scene, people } = office({ reduceMotion: true });
+  const state = { kind: "football", propId: "f", phase: "playing", startedAtMs: 0, players: [{ sessionId: "me", name: "Me", score: 0, team:"blue" }], football: { ball:{position:{x:0,y:.24,z:0},velocity:{x:0,y:0,z:0},ownerSessionId:"me",atMs:0},scores:{blue:0,orange:0},actions:{},kickoffReadyAtMs:0 } } as ActivitySnapshot;
+  const previous = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.ok(view.pitch < 0);
+  view.look(0,10,.004);
+  const looked = view.pitch;
+  view.prepareSportView("fpp", [state], "me");
+  assert.equal(view.pitch,looked);
+  const result=frame({toy:TOY,sports:[state]});
+  assert.equal(result.shows.toy,false);
+  assert.equal(view.play(2000,scene,people,"me"),null);
+  view.prepareSportView("tpp",[state],"me");
+  assert.equal(view.pitch,previous);
+});
+
+test("kart cockpit camera keeps its supplied position, pitch and field of view",()=>{const {view}=office({reduceMotion:true});const kart={kind:'kart',players:[{sessionId:'me'}],kart:{racers:{}}} as unknown as ActivitySnapshot;view.prepareSportView('fpp',[kart],'me');const wanted={position:new THREE.Vector3(-12,1.35,0),lookAt:new THREE.Vector3(-12,.85,8),fov:76};const actual=view.throughGlide(wanted,'fpp',FRAME_S,true);assert.deepEqual(actual,wanted);view.prepareSportView('fpp',[],'me');assert.notDeepEqual(view.throughGlide(wanted,'fpp',FRAME_S,true),wanted);view.dispose()});

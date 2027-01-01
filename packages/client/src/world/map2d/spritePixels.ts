@@ -1,5 +1,6 @@
 import { ART_EFFECT, GROUND_SHADOW, bakeSprite, bakeSpriteInSteps, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
 import { artGridOf } from "../../assets/boxModels/modelGrids";
+import { activityPartCubes, type ActivitySpritePart } from "./map2dActivityParts";
 
 // The pictures of a model as plain bytes, without a canvas: spriteBaker.worker.ts paints them beside the game, and the
 // page itself where no second thread can run.
@@ -8,8 +9,8 @@ import { artGridOf } from "../../assets/boxModels/modelGrids";
 export type PixelPicture = { width: number; height: number; originX: number; originY: number; bytes: Uint8ClampedArray<ArrayBuffer> };
 export type SpritePixels = Record<"body" | "shadow" | "glow" | "blinkOff" | "steam", PixelPicture | null>;
 /** One model as it is seen from one side. `flat`: rugs and floor tiles have no outline and no shadow. */
-export type SpriteOrder = { id: string; quarter: number; flat: boolean };
-export const spriteKey = ({ id, quarter, flat }: SpriteOrder): string => `${id}|${quarter}|${flat ? "flat" : "standing"}`;
+export type SpriteOrder = { id: string; quarter: number; flat: boolean; activityPart?: ActivitySpritePart };
+export const spriteKey = ({ id, quarter, flat, activityPart }: SpriteOrder): string => `${id}|${quarter}|${flat ? "flat" : "standing"}${activityPart ? "|" + activityPart : ""}`;
 
 /**
  * So many cubes are looked at in one step. Only whole houses have more, up to 15 million. Building such a
@@ -18,7 +19,7 @@ export const spriteKey = ({ id, quarter, flat }: SpriteOrder): string => `${id}|
 const STEP_CUBES = 2_000_000, IDLE_STEP_CUBES = 200_000;
 
 /** Splits the model into the pictures that are drawn one over the other. */
-export function* paintSprite({ id, quarter, flat }: SpriteOrder, idle = false): Generator<void, SpritePixels> {
+export function* paintSprite({ id, quarter, flat, activityPart }: SpriteOrder, idle = false): Generator<void, SpritePixels> {
   const built = artGridOf(id);
   // Front-facing sails have their own pass so the tower stays in the static scene cache.
   if (quarter === 0 && id.startsWith("gv-windmill-")) built.box(0,22,39,built.nx,built.ny-22,4,null);
@@ -27,7 +28,7 @@ export function* paintSprite({ id, quarter, flat }: SpriteOrder, idle = false): 
   if (idle) yield;
   const grid = built.turned(quarter), steam = steams ? grid.filtered(isSteam) : null, solid = steams ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
   if (idle || grid.cells.length > STEP_CUBES) yield;
-  const sprite = yield* bakeSpriteInSteps(solid, { outline: !flat });
+  const sprite = yield* bakeSpriteInSteps(solid, { outline: !flat, only: activityPart ? activityPartCubes(activityPart, quarter, solid) : undefined });
   if (idle) yield;
   const only = (effect: number, colour: number): PixelPicture | null => (sprite.effects.includes(effect) ? spritePicture(solid, sprite, (_, i) => (sprite.effects[i] === effect ? colour : 0)) : null);
   return {

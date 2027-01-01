@@ -66,6 +66,10 @@ export function officeProtocolCorpus() {
     server({ type: "refused", code, message: messages[reason]! }, reason);
   }
   for (const [event, payload] of Object.entries(clientEventExamples)) client({ type: "event", event, payload }, event);
+  client({ type: "event", event: "activity-command", payload: { propId: "court", action: "block" } }, "basketball block");
+  client({ type: "event", event: "activity-command", payload: { propId: "court", action: "hit" } }, "badminton hit");
+  client({ type: "event", event: "activity-command", payload: { propId: "court", action: "smash" } }, "badminton smash");
+  server({ type: "event", event: "activity-state", payload: { serverTimeMs:1000, activities:[{propId:"court",kind:"badminton",phase:"playing",startedAtMs:1000,players:[],badminton:{shuttle:{position:{x:0,y:1,z:4},velocity:{x:0,y:0,z:0},atMs:1000},scores:{blue:0,orange:0},servingTeam:"blue",serveReadyAtMs:1000,rally:false,actions:{}}}] } }, "badminton shuttle");
   client({ type: "event", event: "auto-move", payload: { x: 1, z: 2, doubleClick: false, requestId: "request_1" } }, "auto-move single click");
   client({ type: "event", event: "auto-move", payload: { x: 1, z: 2 } }, "auto-move legacy");
   for (const [event, payload] of Object.entries(serverEventExamples)) server({ type: "event", event, payload }, event);

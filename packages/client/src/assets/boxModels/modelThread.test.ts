@@ -4,6 +4,11 @@ import { createBoxModelObject, loadBoxModelGeometry, loadBoxModelObject } from "
 import { modelShapeOf } from "./modelGrids";
 import type { ModelDelivery } from "./modelThread";
 
+test("the 3D badminton model retains the thin central net strand", () => {
+  const { position } = modelShapeOf("activity-badminton");
+  assert.ok(position.some((x, i) => i % 3 === 0 && x > 0 && x < 0.01 && position[i + 1] > 0.8));
+});
+
 type ThreadScope = { onmessage?: (event: { data: string }) => void; postMessage(delivery: ModelDelivery): void };
 
 /** Runs the real worker file in this process, one message per turn as a browser does. */

@@ -1,3 +1,4 @@
+import { isValidActivityCommand } from "../activities.js";
 /** The event names and payloads of protocol version 1. Identity and permissions are checked by the room. */
 import { isValidMovementInput } from "../movementInput.js";
 import { isValidChatSend } from "../chat.js";
@@ -66,6 +67,7 @@ const followReason = oneOf("started", "stopped", "cancelled", "target-left", "un
 
 /** Null is the wire representation of an omitted payload. */
 export const CLIENT_EVENT_VALIDATORS: Readonly<Record<string, Validator>> = {
+  "activity-command": exact(["propId", "action", "from", "to", "promotion", "yawRad", "elevationRad", "targetSessionId", "power"], isValidActivityCommand),
   input: exact(["x", "z", "sprint", "moveSeq", "facingYaw"], isValidMovementInput),
   chat: exact(["scope", "text", "targetUsername"], v => isValidChatSend(v) && optional(identifier)(v.targetUsername)),
   reaction: exact(["emoji"], isValidReaction),
@@ -140,6 +142,63 @@ export const SERVER_EVENT_VALIDATORS: Readonly<Record<string, Validator>> = {
   "vehicle-exited": empty,
   "vehicle-interact-status": object({ status: oneOf("entered", "occupied", "too-far"), vehicleId: optional(identifier) }),
   "zone-locks": object({ zoneIds: list(identifier) }),
+  "activity-error": object({ message: text }),
+  "activity-state": object({
+    serverTimeMs: finite,
+    activities: list(object({
+      propId: identifier, kind: oneOf("kart", "race", "chess", "basketball", "badminton", "pingpong", "golf", "football", "tennis"), phase: oneOf("waiting", "playing", "finished"),
+      players: list(object({ sessionId: identifier, name: text, score: finite, finishedMs: optional(finite), team: optional(oneOf("blue", "orange")) })),
+      startedAtMs: finite, winnerSessionId: optional(identifier), fen: optional(text), message: optional(text),
+      lastMove: optional(object({ from: identifier, to: identifier })),
+      legalMoves: optional(list(object({ from: identifier, to: identifier }))),
+      kart: optional(object({atMs:finite,racers:v=>record(v)&&Object.keys(v).length<=6&&Object.entries(v).every(([id,r])=>identifier(id)&&object({x:finite,z:finite,yawRad:finite,velocityYawRad:finite,speedMps:finite,steering:finite,drifting:bool,progressRad:finite,laneM:finite,lap:count,checkpoint:count,atMs:finite,finishedMs:optional(finite),boostUntilMs:finite,driftChargeMs:finite})(r))})),
+      football: optional(object({
+        ball: object({position:vector,velocity:vector,ownerSessionId:optional(identifier),atMs:finite}),
+        scores:object({blue:count,orange:count}),kickoffReadyAtMs:finite,winnerTeam:optional(oneOf("blue","orange")),
+        lastKickSessionId:optional(identifier),lastKickAtMs:optional(finite),
+        actions:v=>record(v)&&Object.keys(v).length<=6&&Object.entries(v).every(([id,action])=>identifier(id)&&object({kind:oneOf("pass","shoot","steal"),startedAtMs:finite})(action)),
+      })),
+      golf: optional(object({ balls: v => record(v) && Object.keys(v).length <= 4 && Object.entries(v).every(([id, ball]) => identifier(id) && object({ position: vector, velocity: vector, atMs: finite, strokes: count, holed: bool, lastPuttAtMs: optional(finite) })(ball)) })),
+      pingpong: optional(object({
+        bounces: count, expectedBounceTeam: optional(oneOf("blue", "orange")), serveBouncePending: bool,
+        shuttle: object({ position: vector, velocity: vector, atMs: finite }),
+        scores: object({ blue: count, orange: count }), servingTeam: oneOf("blue", "orange"),
+        serveReadyAtMs: finite, rally: bool, lastHitTeam: optional(oneOf("blue", "orange")),
+        lastHitSessionId: optional(identifier), winnerTeam: optional(oneOf("blue", "orange")),
+        actions: v => record(v) && Object.keys(v).length <= 2 && Object.entries(v).every(([id, action]) =>
+          identifier(id) && object({ kind: oneOf("hit", "smash"), startedAtMs: finite })(action)),
+      })),
+      tennis: optional(object({
+        shuttle: object({ position: vector, velocity: vector, atMs: finite }),
+        scores: object({ blue: count, orange: count }), servingTeam: oneOf("blue", "orange"),
+        serveReadyAtMs: finite, rally: bool, bounceCount: count, lastHitTeam: optional(oneOf("blue", "orange")),
+        lastHitSessionId: optional(identifier), winnerTeam: optional(oneOf("blue", "orange")),
+        actions: v => record(v) && Object.keys(v).length <= 2 && Object.entries(v).every(([id, action]) =>
+          identifier(id) && object({ kind: oneOf("serve", "hit", "smash"), startedAtMs: finite })(action)),
+      })),
+      badminton: optional(object({
+        shuttle: object({ position: vector, velocity: vector, atMs: finite }),
+        scores: object({ blue: count, orange: count }), servingTeam: oneOf("blue", "orange"),
+        serveReadyAtMs: finite, rally: bool, lastHitTeam: optional(oneOf("blue", "orange")),
+        lastHitSessionId: optional(identifier), winnerTeam: optional(oneOf("blue", "orange")),
+        actions: v => record(v) && Object.keys(v).length <= 2 && Object.entries(v).every(([id, action]) =>
+          identifier(id) && object({ kind: oneOf("hit", "smash"), startedAtMs: finite })(action)),
+      })),
+      basketball: optional(object({
+        actions: optional(v => record(v) && Object.keys(v).length <= 6 && Object.entries(v).every(([id, action]) =>
+          identifier(id) && object({ kind: oneOf("pass", "shoot", "steal", "block"), startedAtMs: finite })(action))),
+        ball: object({
+          position: vector, velocity: vector, ownerSessionId: optional(identifier),
+          mode: oneOf("loose", "held", "shot", "pass"), atMs: finite,
+        }),
+        scores: object({ blue: count, orange: count }),
+        winnerTeam: optional(oneOf("blue", "orange")),
+        chargingSessionId: optional(identifier), chargeStartedAtMs: optional(finite),
+        releasedAtMs: finite, releasedBySessionId: optional(identifier), shotBySessionId: optional(identifier),
+        shotTeam: optional(oneOf("blue", "orange")), shotPoints: optional(count),
+      })),
+    })),
+  }),
   "platform-features": object({ mapEditing: bool, propEditing: bool }),
   "desk-zone-updated": object({ zoneId: identifier, name: text, ownerUsername: nullable(text) }),
   "office-desks-changed": object({ officeId: identifier, configVersion: count }),

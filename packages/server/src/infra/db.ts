@@ -96,6 +96,13 @@ export async function initializeDatabase() {
     { version: 54, file: "054_original_guilds.sql" },
     { version: 55, file: "055_supplied_characters.sql" },
     { version: 56, file: "056_pirate_characters.sql" },
+    { version: 57, file: "057_activity_flags.sql" },
+    { version: 58, file: "058_badminton.sql" },
+    { version: 59, file: "059_pingpong.sql" },
+    { version: 60, file: "060_golf.sql" },
+    { version: 61, file: "061_football.sql" },
+    { version: 62, file: "062_tennis.sql" },
+    { version: 63, file: "063_kart.sql" },
   ];
   // A connection of its own without a time limit: a migration may take long, and two processes wait for each other here.
   const client = new Client(connection);

@@ -8,7 +8,7 @@ export function tenTeamOfficeChoice() {
 export class OfficeCreationDraft {
   private cached: { geometry: string; names: string; layout: RoomLayout } | undefined;
   constructor(readonly seed: number, private generate = newOfficeMap) {}
-  private key(inputs: OfficeDraftInputs) { return JSON.stringify([inputs.kind, inputs.people, inputs.teamNames.length, inputs.language]); }
+  private key(inputs: OfficeDraftInputs) { return JSON.stringify([inputs.kind, inputs.people, inputs.teamNames.length, inputs.language, [...(inputs.disabledActivityAssets ?? [])].sort()]); }
   private make(inputs: OfficeDraftInputs) {
     const layout = this.generate({ ...inputs, seed: this.seed });
     this.cached = { geometry: this.key(inputs), names: JSON.stringify(inputs.teamNames), layout };

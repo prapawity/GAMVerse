@@ -4,6 +4,16 @@ import { newOfficeMap } from "./newOfficeMap";
 import { villagePathPreview } from "../../villagePathPreview";
 import { officeLayoutPreview } from "./officeLayoutPreview";
 
+test("sports preview uses the saved court bounds and rotation and omits ordinary furniture", () => {
+  const layout = newOfficeMap({ kind: "village", people: 7, teamNames: ["One"], seed: 3, language: "en" });
+  const court = layout.props.find(prop => prop.asset === "activity-tennis")!;
+  court.rotation = Math.PI / 2;
+  const preview = officeLayoutPreview(layout);
+  assert.equal(preview.sports.length, 9);
+  const rect = preview.sports.find(sport => sport.id === court.id)!;
+  assert.deepEqual([rect.x, rect.z, rect.width, rect.depth, rect.rotationDeg], [court.x - court.width / 2, court.z - court.depth / 2, court.width, court.depth, -90]);
+});
+
 test("the preview uses actual paired house floors and real meeting capacities, with all ten numbers", () => {
   const layout = newOfficeMap({ kind: "village", people: 140, teamNames: Array.from({ length: 10 }, (_, i) => `Team ${i + 1}`), seed: 7, language: "en" });
   const preview = officeLayoutPreview(layout);

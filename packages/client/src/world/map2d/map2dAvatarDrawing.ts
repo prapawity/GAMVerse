@@ -1,3 +1,5 @@
+import { signatureFrame } from "../../assets/signatures/timeline";
+import { paintSignature, suppliedSignatureEffect } from "./suppliedSignatureEffect";
 import { drawOriginalSignatureEffect } from "./originalSignatureEffect";
 import { outlinedAvatarFrame, outlineSourcePx } from "./avatarOutline";
 import { sampleAvatarDance } from "../avatarDance";
@@ -42,9 +44,14 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);
   const moment = personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username));
   if ((nowMs !== undefined && visual.motion !== "walking") || (player.gesture && moment.upper && !player.gestureStill)) markMoving();
+  const signature = signatureFrame(player.characterId, visual.danceElapsedS);
+  const pixels = signature && suppliedSignatureEffect(player.characterId, visual.danceElapsedS, player.rotation);
+  if (signature) markMoving();
+  if (pixels) paintSignature(ctx, pixels, screen.x, screen.y, p.pxPerM, true);
   drawPerson(ctx, isUploadedCharacter(player.characterId) ? UPLOAD_STAND_IN : player.characterId ?? player.username, moment,
-    { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, dpr: p.dpr, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
-  if (drawOriginalSignatureEffect(ctx, player.characterId, visual.danceElapsedS, screen.x, screen.y, p.pxPerM)) markMoving();
+    { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, dpr: p.dpr, shadow: visual.motion !== "seated" && visual.motion !== "lying" }, signature);
+  if (pixels) paintSignature(ctx, pixels, screen.x, screen.y, p.pxPerM, false);
+  if (!signature && drawOriginalSignatureEffect(ctx, player.characterId, visual.danceElapsedS, screen.x, screen.y, p.pxPerM)) markMoving();
 }
 /** 0..1 from a name, so that people do not breathe in step. */
 function shiftOf(name: string): number {

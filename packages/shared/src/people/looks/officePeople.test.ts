@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Facing } from "../../figures/figure.js";
-import { KENNEY_CHARACTER_IDS } from "../../index.js";
+import { KENNEY_CHARACTER_IDS, SUPPLIED_HEROES } from "../../index.js";
 import { characterLook } from "../characterLooks.js";
 import { colourDistance } from "../colours.js";
 import { faceThings } from "../personLook.js";
@@ -13,7 +13,7 @@ import { ORIGINAL_HEROES } from "./originalHeroes.js";
 const PEOPLE = Object.entries(OFFICE_PEOPLE);
 
 test("each selectable character belongs to exactly one roster and uses its design", () => {
-  const roster = [...PEOPLE, ...Object.entries(CAST), ...Object.entries(ORIGINAL_HEROES)];
+  const roster = [...PEOPLE, ...Object.entries(CAST), ...Object.entries(ORIGINAL_HEROES), ...Object.entries(SUPPLIED_HEROES)];
   assert.deepEqual(roster.map(([id]) => id).sort(), [...KENNEY_CHARACTER_IDS].sort());
   for (const [id, { look }] of roster) assert.equal(characterLook(id), look, id);
 });

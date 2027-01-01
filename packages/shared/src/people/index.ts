@@ -13,3 +13,4 @@ export { CLOTH_JOINTS, clothPose } from "./body/cloth.js";
 export { isComputerSeat } from "./computerSeat.js";
 
 export { ORIGINAL_HEROES, ORIGINAL_HERO_GUILDS } from "./looks/originalHeroes.js";
+export { SUPPLIED_ACTIONS, SUPPLIED_GUILDS, SUPPLIED_HEROES } from "./looks/suppliedHeroes.js";

@@ -22,6 +22,7 @@ export type BackThing = (typeof BACK_THINGS)[number];
 
 /** Everything that makes one person look different from another. */
 export type PersonLook = {
+  portraitId?: string;
   skin: Rgb; /** Colour of the iris. */ eyes?: Rgb; lashes?: boolean;
   hair: Rgb; hairStyle: HairStyle; /** Band around a ponytail, bun or braid. */ ribbon?: Rgb;
   top: Rgb; topStyle?: Top; /** Second colour of the top: stripes, tie, collar. */ trim?: Rgb;

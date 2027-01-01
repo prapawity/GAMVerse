@@ -2,6 +2,7 @@ import type { ArtGrid } from "../voxelArt/artGrid.js";
 import { hexRgb as rgb } from "../voxelArt/artColour.js";
 import { paintFace, paintSkull } from "./head/face.js";
 import { paintFaceThing } from "./head/faceThings.js";
+import { portraitDetails, portraitHair } from "./head/portraitDetails.js";
 import { paintHair, type HairShape } from "./head/hair.js";
 import { HAIR_SHAPES } from "./head/hairStyles.js";
 import { COVERING_HATS, paintHat } from "./head/hats.js";
@@ -21,8 +22,10 @@ export function headGrid(look: PersonLook, shape: HeadShape): ArtGrid {
   const face = grid.cells.slice();
   if (hair) paintHair(grid, look.hat && COVERING_HATS.has(look.hat) ? pressed(hair) : hair, look.hair, look.ribbon ?? RIBBON, at);
   keepEyesFree(grid, face, at);
+  if (look.portraitId) portraitHair(grid, at, look.portraitId, face);
   for (const thing of faceThings(look)) paintFaceThing(grid, thing, look, at);
   if (look.hat) { const bare = grid.cells.slice(); paintHat(grid, look, look.hat, at); keepEyesFree(grid, bare, at); }
+  if (look.portraitId) portraitDetails(grid, at, look.portraitId);
   return grid;
 }
 

@@ -1,4 +1,5 @@
 import { creatureRiderHeightM, creatureDriverVisible } from "./vehicles/creatureRider";
+import { createVehicleModelLoader, CreatureMountAnimations } from "./vehicles/creatureRig";
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
 import { IdleDrawingBuffer } from "./renderActivity/idleDrawingBuffer";
@@ -788,23 +789,13 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
     const avatarColorsBySessionId = new Map<string, number>();
     let avatarLoadFailureLogged = false;
     const characterModels = new Map<CharacterModelId, Promise<LoadedCharacterAsset>>();
-    const vehicleModels = new Map<string, Promise<GLTF>>();
+    const creatureMounts = new CreatureMountAnimations();
     const pets = new Pets3d(scene);
     const vehicleGroups = new Map<string, THREE.Group>();
     const vehicleIds = new Map<string, string>();
     const vehiclePositions = new Map<string, THREE.Vector3>();
     const parkedVehicleGroups = new Map<string, THREE.Group>();
-    // Every transporter draws its own box model (assets/boxModels/transporterBoxModels.ts).
-    const getVehicleModel = (vehicleId: string) => {
-      const boxModel = boxModelFor(vehicleId);
-      if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));
-      let model = vehicleModels.get(vehicleId);
-      if (!model) {
-        model = loadBoxModelObject(boxModel).then((scene) => ({ scene }) as unknown as GLTF);
-        vehicleModels.set(vehicleId, model);
-      }
-      return model;
-    };
+    const getVehicleModel = createVehicleModelLoader();
     const getCharacterModel = (characterId: CharacterModelId) => {
       let model = characterModels.get(characterId);
       if (!model) {
@@ -1597,6 +1588,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
             parked.position.set(worldX + (campusOverviewRef.current ? mapWorld.width / 2 : 0), campusOverviewRef.current ? layoutHeightAt(worldX, worldZ) : 0, worldZ + (campusOverviewRef.current ? mapWorld.depth / 2 : 0));
             const parkedRotation = parkedAt?.vehiclePropRotation ?? prop.rotation;
             parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !boxModelFor(prop.vehicleId) ? Math.PI : 0);
+            if (creatureDriverVisible(prop.vehicleId)) creatureMounts.update(parked, "prop:" + prop.id, prop.vehicleId, worldX, worldZ, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current);
           }
         }
       }
@@ -1784,12 +1776,13 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         current.z = pose.z;
         avatar.position.x = current.x;
         avatar.position.z = current.z;
+        const creatureSaddleM = creatureDriverVisible(vehicleId) ? creatureMounts.update(vehicleIds.get(id) === vehicleId ? vehicleGroups.get(id) : undefined, id, vehicleId, current.x, current.z, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current) : 0;
         const jumpStartedAt = jumpStartedAtRef?.current.get(id);
         const jumpElapsedMs = jumpStartedAt === undefined ? JUMP_DURATION_MS : now - jumpStartedAt;
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : creatureRiderHeightM(vehicleId) || (!seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0));
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : creatureRiderHeightM(vehicleId) + creatureSaddleM || (!seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0));
         if (framePolicy.update3dPresentation) showHorseMount(avatar, riding, rotationOffset, delta, reduceMotion, ghostSessionIdsRef.current.has(id), animation?.model);
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
@@ -1807,6 +1800,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           const previousVehicle = vehicleGroups.get(id);
           if (previousVehicle) scene.remove(previousVehicle);
           vehicleGroups.delete(id); vehiclePositions.delete(id); vehicleIds.delete(id);
+          if (!vehicleId) creatureMounts.forget(id);
           if (vehicleId) {
             vehicleIds.set(id, vehicleId);
             const vehicleRoot = new THREE.Group();
@@ -1828,7 +1822,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
           // instead of three separately smoothed positions jittering against each other.
           const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
-          vehiclePosition.set(current.x, avatar.position.y - creatureRiderHeightM(vehicleId) + mountedVehicleHoverHeightM(vehicleId), current.z);
+          vehiclePosition.set(current.x, avatar.position.y - creatureRiderHeightM(vehicleId) - creatureSaddleM + mountedVehicleHoverHeightM(vehicleId), current.z);
           vehiclePositions.set(id, vehiclePosition);
           vehicleRoot.position.copy(vehiclePosition);
           // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
@@ -1870,7 +1864,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       pets.keepOnly(players);
       for (const [id, vehicleRoot] of vehicleGroups) {
         if (players.has(id)) continue;
-        scene.remove(vehicleRoot); vehicleGroups.delete(id); vehiclePositions.delete(id); vehicleIds.delete(id);
+        scene.remove(vehicleRoot); vehicleGroups.delete(id); vehiclePositions.delete(id); vehicleIds.delete(id); creatureMounts.forget(id);
       }
 
       for (const floorGroup of campusFloorGroups.values()) floorGroup.visible = campusOverviewRef.current;
@@ -2038,13 +2032,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         placementGhostAsset = activePlacementAsset;
         placementGhostLoadId += 1;
         hasPlacementPointer = false;
-        placementGhostModel.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            object.geometry.dispose();
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => material.dispose());
-          }
-        });
+        placementGhostModel.traverse(disposeWorldObject);
         placementGhostModel.clear();
         if (activePlacementAsset) {
           const loadId = placementGhostLoadId;
@@ -2075,6 +2063,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
                 if (!(object instanceof THREE.Mesh)) return;
                 object.castShadow = false;
                 object.receiveShadow = false;
+                object.userData.sharedRoomPropMaterials = false;
                 const materials = Array.isArray(object.material) ? object.material : [object.material];
                 object.material = materials.map((material) => {
                   const ghostMaterial = material.clone();

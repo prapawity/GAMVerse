@@ -4,6 +4,7 @@ import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { drawArt, spriteOrder } from "./artSprites";
 import { spriteKey, type SpriteOrder } from "./spritePixels";
 import { propMotion } from "./map2dPropAnimation";
+import { drawMap2dCreature } from "./creatureDrawing";
 import { isFlatGroundProp } from "./map2dPropLayering";
 import { wallThings } from "./map2dWallThings";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -377,6 +378,7 @@ export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProje
 }
 /** Local normalized shapes retain the authoritative saved footprint and rotation. */
 export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
+  if (drawMap2dCreature(ctx, p, prop)) return;
   if (isCivicForestThicket(prop)) {
     const cosine = Math.cos(prop.rotation), sine = Math.sin(prop.rotation);
     const trees = FOREST_TREES.map(tree => ({ ...tree,

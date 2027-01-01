@@ -57,6 +57,7 @@ import { artRedrawDue, beginArtFrame, endArtFrame, prepareArt } from "./artSprit
 import { spritesOfMap } from "./map2dPropDrawing";
 import { treesBeyond } from "./treesBeyond";
 import { drawCityBackdrop } from "../city/cityBackdrop2d";
+import { Map2dCreatureFrames } from "./creatureFrames";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
@@ -120,6 +121,7 @@ export class Map2dRenderer {
   private readonly pets = new PetCompanions();
   private state: Map2dFrame | null = null;
   private readonly playerFrames = new Map2dPlayerFrames();
+  private readonly creatureFrames = new Map2dCreatureFrames();
   private names: ReturnType<typeof drawMap2dDynamic> = [];
   private readonly changes = new Map2dFrameChanges();
   private previousEditing = false;
@@ -402,6 +404,8 @@ export class Map2dRenderer {
       this.followFraming.frame(p, { left: 0, top: 0, right: p.widthPx, bottom: p.heightPx }, local, this.playerFrames.players, state.localId, state.focusSessionIds, nameScale(), this.framingContext);
     }
     this.resizeCanvas();
+    const riddenCreatureChanged = this.creatureFrames.update(this.playerFrames.players, state.deltaS, state.nowMs, Boolean(state.idleAnimationsEnabled), Boolean(state.reduceMotion), player => personOnScreen(p, player));
+    const parkedCreatureChanged = this.creatureFrames.idleChanged(state.layout?.props ?? [], p, state.nowMs, Boolean(state.idleAnimationsEnabled));
     const sceneChanged = this.changes.update(
       state,
       p,
@@ -417,7 +421,7 @@ export class Map2dRenderer {
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
     this.detailTilesPending = false;
-    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
+    if (playersChanged || petsChanged || sceneChanged || riddenCreatureChanged || parkedCreatureChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -437,7 +441,7 @@ export class Map2dRenderer {
     ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
     ctx.fillStyle = ctx.createPattern(spaceStarTile(), "repeat") ?? MAP2D_COLORS.outside;
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
-    const movingVehicleProps: RoomLayoutProp[] = [];
+    let movingVehicleProps: RoomLayoutProp[] = [];
     const movingVehicleIds = new Set<string>();
     if (state.layout) {
       for (const player of this.playerFrames.players.values()) {
@@ -476,6 +480,8 @@ export class Map2dRenderer {
         collision: false,
       });
     }
+    movingVehicleProps = this.creatureFrames.props(state.layout?.props ?? [], movingVehicleProps, state.nowMs, Boolean(state.idleAnimationsEnabled), Boolean(state.reduceMotion));
+    for (const prop of movingVehicleProps) movingVehicleIds.add(prop.id);
     const vehicleIds = [...movingVehicleIds].sort().join("|");
     if (this.staticLayoutSource !== state.layout || this.staticVehicleIds !== vehicleIds) {
       this.staticLayoutSource = state.layout;
@@ -590,6 +596,7 @@ export class Map2dRenderer {
     this.portraits.dispose();
     this.pets.clear();
     this.playerFrames.clear();
+    this.creatureFrames.clear();
     this.lastSpriteAnimationDrawMs = Number.NEGATIVE_INFINITY;
     this.staticLayoutSource = undefined;
     this.staticLayout = null;

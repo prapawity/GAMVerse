@@ -1,3 +1,4 @@
+import { Map2dEnvironment } from "./map2dEnvironment";
 import { doublePressTravel } from "../controls/doublePressTravel";
 import { personSettings } from "../../settings/browserSettings";
 import type { Offset, FreeBox } from "../controls/freeMiddle";
@@ -109,6 +110,7 @@ export type Map2dFrame = {
   focusSessionIds?: readonly string[];
 };
 export class Map2dRenderer {
+  private readonly environment = new Map2dEnvironment();
   private readonly followFraming = new Map2dFollowFraming();
   private readonly framingContext = () => this.canvas.getContext("2d");
   readonly staticLayer = new Map2dStaticLayer();
@@ -418,10 +420,11 @@ export class Map2dRenderer {
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
+    const environmentChanged = this.environment.update(state.nowMs, Boolean(state.visible && !state.editing && !state.editProps && state.idleAnimationsEnabled && !state.reduceMotion && state.presentation !== "simplified"));
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
     this.detailTilesPending = false;
-    if (playersChanged || petsChanged || sceneChanged || riddenCreatureChanged || parkedCreatureChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
+    if (environmentChanged || playersChanged || petsChanged || sceneChanged || riddenCreatureChanged || parkedCreatureChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -517,7 +520,7 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps, zooming: this.zooming }); },
+        }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps, zooming: this.zooming, atmosphere: hidden => this.environment.draw(ctx, p, state.layout, hidden) }); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);

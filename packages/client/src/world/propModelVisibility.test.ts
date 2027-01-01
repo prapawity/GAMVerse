@@ -94,3 +94,17 @@ test("in play, props the camera looks at stay visible even behind the character"
   controller.update(0, false, { x: 0, z: 0, rotation: 0 }, propVisibilityFocus({ x: 100, z: 110 }, { x: 100, z: 90 }), roadside, [], [behind], [], offset);
   assert.equal(behind.visible, true);
 });
+test("a stationary camera discovers newly prepared pending props and newly completed visuals", () => {
+  const controller = new PropModelVisibility(), roadside = new RoadsideSceneryVisibility([]), offset = { x: 100, z: 100 };
+  const pendingLoads: DeferredPropModel[] = [], visuals: Object3D[] = [];
+  const update = (nowMs: number) => controller.update(nowMs, false, { x: 0, z: 0 }, offset, roadside, pendingLoads, visuals, [], offset);
+  update(0);
+  const arriving = pending("late", 100);
+  pendingLoads.push(arriving);
+  update(PROP_RENDER_CULL_INTERVAL_MS);
+  assert.equal(arriving.started, true);
+  const completed = new Object3D(); completed.position.set(100, 0, 100); completed.visible = false;
+  visuals.push(completed);
+  update(PROP_RENDER_CULL_INTERVAL_MS * 2);
+  assert.equal(completed.visible, true);
+});

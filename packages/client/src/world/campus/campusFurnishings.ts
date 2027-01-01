@@ -18,6 +18,8 @@ type FurnishingOptions = {
 export function createCampusFurnishings({ campusFloorGroups, campusRoomNameLabels, mapWorld, isDisposed, loadModel, disposeObject,
   rooms = CAMPUS_LAYOUT.rooms, makeRoom = makeCampusRoom }: FurnishingOptions) {
   const campusRoomViews = new Map<string, THREE.Group>();
+  // Painted offices supply their own props and have no legacy floor to attach models to.
+  if (!campusFloorGroups.size) return { ready: Promise.resolve(), disposeTemplates: () => {} };
   for (const room of rooms) {
     const floorGroup = campusFloorGroups.get(room.floor);
     if (floorGroup) {

@@ -51,3 +51,20 @@ test("a stationary dancer starts at the first beat and movement or seating clear
   assert.equal(advanceMap2dAvatarVisual(visual, { ...still, sittingPropId: "seat" }), true);
   assert.equal(visual.danceElapsedS, undefined);
 });
+
+
+test("ambient redraw frequency is bounded and disabling it clears the last frame", async () => {
+  const { environmentTick } = await import("./map2dEnvironment");
+  assert.equal(environmentTick(1, 8, true), environmentTick(1.1, 8, true));
+  assert.notEqual(environmentTick(1, 8, true), environmentTick(1.125, 8, true));
+  assert.equal(environmentTick(999, 60, false), -1);
+});
+
+test("westward rain remains on screen late in the day", async () => {
+  const { rainX } = await import("./map2dEnvironment");
+  for (const time of [0,1,42000,86399]) {
+    const xs=Array.from({length:70},(_,i)=>rainX(i,time,-0.85,1440));
+    assert.ok(xs.every(x=>x>=0 && x<1460));
+    assert.ok(xs.some(x=>x<720) && xs.some(x=>x>720 && x<1440));
+  }
+});

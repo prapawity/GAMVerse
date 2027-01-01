@@ -16,6 +16,7 @@ export class SceneRequest<T> {
   private current: SceneTarget | null = null;
   private loading: Promise<T> | null = null;
   private loaded: T | null = null;
+  private opened = false;
   private waitingForEditor: ((ready: boolean) => void) | null = null;
 
   constructor(
@@ -31,7 +32,13 @@ export class SceneRequest<T> {
     return this.current;
   }
   get ready() {
-    return this.loaded;
+    // The 2D portrait renderer uses this to opt in to WebGL snapshots.
+    return this.opened ? this.loaded : null;
+  }
+
+  /** Only code is downloaded. The renderer is mounted after an explicit view request. */
+  preload(): void {
+    if (!this.current && !this.loaded && !this.loading) this.loadCode();
   }
 
   /** Prepare the map editor before asking the server to lock the map. The view changes only once the editor opens. */
@@ -67,6 +74,10 @@ export class SceneRequest<T> {
     }
     this.progress("loading");
     if (this.loading) return;
+    this.loadCode();
+  }
+
+  private loadCode(): void {
     this.loading = this.load();
     void this.loading.then(
       (scene) => {
@@ -87,6 +98,7 @@ export class SceneRequest<T> {
   private open(scene: T): void {
     const target = this.current;
     if (!target) return;
+    this.opened = true;
     this.failures = 0;
     this.current = null;
     this.progress(null);

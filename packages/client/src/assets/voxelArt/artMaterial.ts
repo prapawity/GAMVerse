@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { ART_EFFECT } from "@gammyverse/shared";
 import type { ArtTexture } from "./artTexture";
 
+const wind = { value: new THREE.Vector2() };
+export function setArtWind(x: number, z: number) { wind.value.set(x,z); }
 const clock = { value: 0 };
 /** Seconds on the clock of all glowing, blinking, steaming and spinning parts, of furniture and people. Hold it still for reduced motion. */
 export function setArtClock(seconds: number): void { clock.value = seconds; }
@@ -11,6 +13,7 @@ const is = (effect: number) => `abs(vArtEffect - ${effect.toFixed(1)}) < 0.5`;
 const VERTEX_DECLARATIONS = /* glsl */ `
 attribute vec4 artTexel;
 attribute vec4 artMean;
+uniform vec2 uWind;
 uniform float uArtTime;
 // "centroid": without it the edge of a face can pick up a pixel of the neighbouring picture.
 centroid varying vec2 vArtTexel;
@@ -28,6 +31,15 @@ float artPhase = 0.0;
 #ifdef USE_BATCHING
   artPhase = batchingMatrix[3].x * 0.37 + batchingMatrix[3].z * 0.61;
 #endif
+if (artMean.a > 0.7 && artMean.a < 0.8) {
+  float angle = uArtTime * 1.3 + 0.5 * sin(uArtTime * 0.63);
+  vec2 hub = vec2(0.0, 66.0 / 32.0);
+  transformed.xy = hub + mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * (transformed.xy - hub);
+}
+if (artMean.a < 0.5) {
+  float bend = min(3.0, max(0.0, transformed.y));
+  transformed.xz += uWind * bend * (0.032 + 0.025 * sin(1.7 * uArtTime + artPhase + bend * 0.35));
+}
 if (${is(ART_EFFECT.steam)}) {
   vArtSteam = fract(uArtTime * 0.35 + artPhase + transformed.x * 3.1 + transformed.z * 2.3);
   transformed.y += vArtSteam * 0.22;
@@ -64,6 +76,7 @@ export function createArtMaterial(texture: ArtTexture): THREE.MeshLambertMateria
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uArtTexture = { value: texture.texture };
     shader.uniforms.uArtTime = clock;
+    shader.uniforms.uWind = wind;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_DECLARATIONS}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX_MOTION}`);

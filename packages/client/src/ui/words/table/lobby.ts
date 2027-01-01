@@ -2,6 +2,24 @@ import type { Words } from "../words";
 
 /** After the sign-in: the list of offices, a new office, my account, and the way in with its look at mic and camera. */
 export const LOBBY = {
+  "environment.title": { th: "บรรยากาศในแผนที่", en: "Map atmosphere" },
+  "environment.help": { th: "มีผลเฉพาะหน้าจอของคุณ ทั้ง 2D และ 3D", en: "Applies to your screen in 2D and 3D." },
+  "environment.quality": { th: "รายละเอียดฉาก", en: "Scene detail" },
+  "environment.autoHelp": { th: "โหมดอัตโนมัติปรับรายละเอียดเพื่อให้ภาพลื่นไหล", en: "Auto adjusts detail to keep the map smooth." },
+  "environment.weather": { th: "สภาพอากาศ", en: "Weather" },
+  "environment.lighting": { th: "แสงในแผนที่", en: "Map lighting" },
+  "environment.auto": { th: "อัตโนมัติ", en: "Auto" },
+  "environment.low": { th: "ต่ำ", en: "Low" },
+  "environment.medium": { th: "ปานกลาง", en: "Medium" },
+  "environment.high": { th: "สูง", en: "High" },
+  "environment.ultra": { th: "สูงสุด", en: "Ultra" },
+  "environment.clear": { th: "แจ่มใส", en: "Clear" },
+  "environment.rain": { th: "ฝน", en: "Rain" },
+  "environment.fog": { th: "หมอก", en: "Fog" },
+  "environment.cycle": { th: "เปลี่ยนตามเวลา", en: "Cycle" },
+  "environment.day": { th: "กลางวัน", en: "Day" },
+  "environment.sunset": { th: "ยามเย็น", en: "Sunset" },
+  "environment.night": { th: "กลางคืน", en: "Night" },
   "lobby.opening": { th: "กำลังโหลดออฟฟิศ…", en: "Loading offices…" },
   "lobby.title": { th: "ออฟฟิศของฉัน", en: "My offices" },
   "lobby.text": { th: "เลือกออฟฟิศที่จะเข้า", en: "Select an office to enter." },
@@ -138,7 +156,7 @@ export const LOBBY = {
 
   "set.permissions": { th: "สิทธิ์", en: "Permissions" },
   "set.idle": { th: "การเคลื่อนไหวขณะยืนนิ่ง", en: "Idle animations" },
-  "set.idleHelp": { th: "ตัวละครและสัตว์เลี้ยง", en: "Characters and pets" },
+  "set.idleHelp": { th: "ตัวละคร สัตว์เลี้ยง และบรรยากาศในแผนที่", en: "Characters, pets and map atmosphere" },
   "set.power": { th: "ประหยัดพลังงาน", en: "Power saving" },
   "set.powerHelp": { th: "ลดความละเอียดของภาพ 3D และปิดเงา", en: "Lower 3D resolution and disable shadows." },
   "set.skipHelp": { th: "เข้าออฟฟิศโดยไม่ตรวจสอบอุปกรณ์", en: "Enter without checking devices" },

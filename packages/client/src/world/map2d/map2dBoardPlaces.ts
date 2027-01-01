@@ -47,8 +47,29 @@ export function placeBoards<Choice extends BoardChoice>(boards: readonly { choic
   const placed: Choice[] = [];
   /** The free spot nearest to `wantedPx` where this board may be, or undefined. */
   const spotNear = (board: BoardChoice, wantedPx: number, self?: BoardChoice): number | undefined => {
-    const others = placed.filter((other) => other !== self), beside = others.flatMap((other) => [other.leftPx - GAP_PX - board.widthPx, other.leftPx + other.widthPx + GAP_PX]);
-    return [wantedPx, ...beside].filter((leftPx) => leftPx >= board.leastPx && leftPx <= board.mostPx && !others.some((other) => nameRectsOverlap({ ...board, leftPx }, other, GAP_PX))).sort((a, b) => Math.abs(a - wantedPx) - Math.abs(b - wantedPx))[0];
+    // Most signs already fit. Avoid constructing and sorting every neighbouring
+    // position on every frame, especially for large offices with many rows.
+    const probe = { ...board };
+    const fits = (leftPx: number) => {
+      if (leftPx < board.leastPx || leftPx > board.mostPx) return false;
+      probe.leftPx = leftPx;
+      for (const other of placed) {
+        if (other !== self && nameRectsOverlap(probe, other, GAP_PX)) return false;
+      }
+      return true;
+    };
+    if (fits(wantedPx)) return wantedPx;
+    let closest: number | undefined, distance = Infinity;
+    const consider = (leftPx: number) => {
+      const delta = Math.abs(leftPx - wantedPx);
+      if (delta < distance && fits(leftPx)) { closest = leftPx; distance = delta; }
+    };
+    for (const other of placed) {
+      if (other === self) continue;
+      consider(other.leftPx - GAP_PX - board.widthPx);
+      consider(other.leftPx + other.widthPx + GAP_PX);
+    }
+    return closest;
   };
   for (const { choices, needed } of boards) {
     let found: Choice | undefined;

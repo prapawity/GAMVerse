@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as THREE from "three";
 import { ArtGrid, gridFaces } from "@gammyverse/shared";
 import { artGeometry } from "./artGeometry";
 import { ArtTexture } from "./artTexture";
 import { modelShape } from "./modelShape";
+import { modelBounds } from "./modelBounds";
 import { ART_LAYER_PX, FacePacker, type PackedPlace } from "./facePacker";
 
 test("the packer never lets two pictures overlap, on one layer or across layers", () => {
@@ -47,5 +49,34 @@ test("every corner of a model points at its own picture and carries its effect a
     assert.deepEqual([...data.slice(i, i + 3)], [0x20, 0x40, 0x60]);
     assert.equal(texel.getW(face * 4), 2);
     assert.ok(Math.abs(mean.getZ(face * 4) - 0x60 / 255) < 0.01);
+  }
+});
+
+test("worker shapes carry exact bounds so geometry assembly does not scan vertices again", () => {
+  const shape = modelShape(gridFaces(new ArtGrid(7, 5, 9).box(0, 0, 0, 2, 5, 3, 0x204060).box(0, 0, 0, 7, 1, 9, 0x406080)));
+  const reference = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(shape.position, 3));
+  reference.computeBoundingBox();
+  reference.computeBoundingSphere();
+  const box = THREE.BufferGeometry.prototype.computeBoundingBox, sphere = THREE.BufferGeometry.prototype.computeBoundingSphere;
+  THREE.BufferGeometry.prototype.computeBoundingBox = () => { throw new Error("Bounding box must be computed before worker delivery"); };
+  THREE.BufferGeometry.prototype.computeBoundingSphere = () => { throw new Error("Bounding sphere must be computed before worker delivery"); };
+  try {
+    const geometry = artGeometry(shape, new ArtTexture());
+    assert.deepEqual(geometry.boundingBox, reference.boundingBox);
+    assert.deepEqual(geometry.boundingSphere, reference.boundingSphere);
+  } finally {
+    THREE.BufferGeometry.prototype.computeBoundingBox = box;
+    THREE.BufferGeometry.prototype.computeBoundingSphere = sphere;
+  }
+});
+
+test("transferable bounds preserve fractional coordinates and empty geometry", () => {
+  for (const position of [new Float32Array(), new Float32Array([0.12345, -2.718, 1000.99, -3.14159, 0, -0.00001, 8, 7, 6])]) {
+    const reference = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(position, 3));
+    reference.computeBoundingBox();
+    reference.computeBoundingSphere();
+    const bounds = modelBounds(position);
+    assert.equal(bounds.byteLength, 10 * Float64Array.BYTES_PER_ELEMENT);
+    assert.deepEqual([...bounds], [...reference.boundingBox!.min.toArray(), ...reference.boundingBox!.max.toArray(), ...reference.boundingSphere!.center.toArray(), reference.boundingSphere!.radius]);
   }
 });

@@ -57,10 +57,9 @@ test("failed templates keep the visible fallback, and successful siblings retain
   work.end();
   assert.equal(work.released.length, 6);
 });
-test("painted maps with no legacy floor still keep the previous loader and cleanup lifecycle", async () => {
+test("painted maps skip all legacy furniture requests and remain safe to dispose", async () => {
   const work = setup(false);
-  assert.equal(work.views.length, 0); assert.equal(work.labels.length, 0); assert.equal(work.requests.size, 7);
-  for (const request of work.requests.values()) request.failed(new Error("Missing legacy model"));
+  assert.equal(work.views.length, 0); assert.equal(work.labels.length, 0); assert.equal(work.requests.size, 0);
   await work.furnishing.ready;
   work.end();
   assert.equal(work.released.length, 0);

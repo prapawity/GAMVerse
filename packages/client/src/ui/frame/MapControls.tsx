@@ -3,6 +3,7 @@ import { IconButton } from "../kit/IconButton";
 import { useWords } from "../words/useWords";
 import { Icon, useClosingPress, useOpened } from "../kit";
 import { useFrame, useWishes } from "./frameContext";
+import { requestScenePreload } from "../../world/controls/scenePreload";
 
 type Tools = { viewPicker: boolean; weapons: boolean; followFacing: boolean | null };
 
@@ -48,9 +49,10 @@ function ViewPicker() {
   return <div className="f-map-capsule f-view-picker" role="group" aria-label={say("menu.viewGroup")}>
     <button type="button" className="k-tool-button" data-first-focus aria-pressed={map.view === "2d"} onClick={() => wishes.setView("2d")}>2D</button>
     {map.has3d && <>
-      <button type="button" className="k-tool-button" aria-busy={map.loading3d || undefined} aria-pressed={map.view === "3d"} onClick={() => wishes.setView("3d")}>3D</button>
+      <button type="button" className="k-tool-button" aria-busy={map.loading3d || undefined} aria-pressed={map.view === "3d"} onPointerEnter={requestScenePreload} onFocus={requestScenePreload} onClick={() => wishes.setView("3d")}>3D</button>
       <button type="button" className="k-tool-button" aria-pressed={map.view === "eyes"}
         aria-label={say("menu.throughMyEyes")}
+        onPointerEnter={requestScenePreload} onFocus={requestScenePreload}
         onClick={() => wishes.setView(map.view === "eyes" ? "3d" : "eyes")}>
         <Icon name="eye" /><span className="k-tool-hint" aria-hidden="true">{say("menu.throughMyEyes")}</span>
       </button>

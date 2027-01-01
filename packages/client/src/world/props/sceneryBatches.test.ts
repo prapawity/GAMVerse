@@ -4,6 +4,26 @@ import { InstancedMesh } from "three";
 import { fixture, model, prop, treeDefinition } from "./mapPropVisuals.testHelpers.js";
 
 const trees = (count: number) => Array.from({ length: count }, (_, index) => prop(`tree-${index}`, treeDefinition, { x: index * 5, z: 0 }));
+test("progressive scenery waits for its frame and pending removals cannot load stale templates or handles", () => {
+  const queued = new Map<string, () => void>();
+  const progressive = { enqueue(key: string, _position: unknown, run: () => void) { queued.set(key, run); }, cancel(key: string) { queued.delete(key); } };
+  const work = fixture(trees(4), { progressive });
+  assert.equal(work.batches.length, 0);
+  assert.equal(queued.size, 5);
+  const stale = [...queued.values()];
+  work.sync([]);
+  assert.equal(queued.size, 0);
+  for (const run of stale) run();
+  assert.equal(work.batches.length, 0);
+  assert.equal(work.state.mapPropSelectionHighlights.size, 0);
+});
+test("scenery batch priority uses its nearest placement instead of its saved array order", () => {
+  const positions: { x: number; z: number }[] = [];
+  const progressive = { enqueue(key: string, position: { x: number; z: number }) { if (key.startsWith("scenery:")) positions.push(position); }, cancel() {} };
+  fixture(trees(4).map((tree, index) => ({ ...tree, x: [100, 5, 50, 2][index]! })), { progressive });
+  assert.equal(positions.length, 1);
+  assert.equal(positions[0]?.x, 2);
+});
 test("three-to-four scenery switches individual pending models into one batch and drops late individuals", () => {
   const initial = trees(3), work = fixture(initial);
   work.start(initial[0]!.id); work.start(initial[1]!.id);

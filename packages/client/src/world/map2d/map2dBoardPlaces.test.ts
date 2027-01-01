@@ -23,6 +23,16 @@ test("a board may hang over a doorway, but not over the gap where an alcove begi
 });
 
 const board = (leftPx: number, widthPx: number, slackPx = 0, topPx = 0) => ({ leftPx, topPx, widthPx, heightPx: 20, leastPx: leftPx - slackPx, mostPx: leftPx + slackPx });
+
+test("a free preferred spot skips the candidate search even in a crowded office", () => {
+  let reads = 0;
+  const choices = Array.from({ length: 150 }, (_, i) => ({
+    choices: [{ ...board(200, 80, 200, i * 30), get leastPx() { reads++; return 0; } }],
+    needed: true,
+  }));
+  assert.equal(placeBoards(choices, 960).length, choices.length);
+  assert.ok(reads <= choices.length * 4, "candidate range reads should scale linearly for free spots");
+});
 test("boards that would touch move apart, then get smaller, and only what must be there is drawn over another", () => {
   const lefts = (...boards: Parameters<typeof placeBoards>[0]) => placeBoards(boards, 1000).map(({ leftPx, widthPx }) => [leftPx, widthPx]);
   const first = { choices: [board(100, 100)], needed: true };

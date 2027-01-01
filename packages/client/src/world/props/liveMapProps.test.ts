@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture, model, prop, surfaceDefinition, tick, vehicleDefinition } from "./mapPropVisuals.testHelpers.js";
 
+test("progressive entry defers initial handles and cancels stale work before an edit", () => {
+  const queued = new Map<string, () => void>();
+  const progressive = { enqueue(key: string, _position: unknown, run: () => void) { queued.set(key, run); }, cancel(key: string) { queued.delete(key); } };
+  const placed = prop("deferred"), work = fixture([placed], { progressive });
+  assert.equal(work.state.deferredPropModelLoads.length, 0, "initial work waits for an active 3D frame");
+  assert.equal(queued.size, 1);
+  const stale = [...queued.values()][0]!;
+  work.sync([{ ...placed, x: 8 }]);
+  assert.equal(queued.size, 0, "changed pending work is cancelled");
+  stale();
+  assert.equal(work.state.deferredPropModelLoads.length, 1);
+  assert.equal(work.state.deferredPropModelLoads[0]?.position.x, 38, "a delayed old job cannot replace an edit");
+});
+
 test("editor targets exist before delayed models, use the same shared collections, and keep their layer order", () => {
   const placed = prop("table", surfaceDefinition, { x: 3, z: -4, rotation: Math.PI / 2, elevation: 1 }), work = fixture([placed]);
   assert.equal(work.loaded.length, 0); assert.equal(work.state.deferredPropModelLoads.length, 1);

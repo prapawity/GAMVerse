@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { isCreatureMount } from "@gammyverse/shared";
+import { TRANSPORTERS } from "@gammyverse/shared";
+import { flightBlend } from "./poweredMotion";
 import { boxModelFor, loadBoxModelObject } from "../../assets/boxModels/boxModels";
 import { creatureParts, creaturePhase, creaturePose, idleCreaturePhase } from "./creatureMotion";
 
@@ -18,7 +19,7 @@ export function createVehicleModelLoader() {
     if (!model) {
       const boxModel = boxModelFor(id);
       if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${id}`));
-      model = isCreatureMount(id)
+      model = TRANSPORTERS.some(t => t.id === id)
         ? Promise.resolve({ scene: createCreatureRig(id) })
         : loadBoxModelObject(boxModel).then(scene => ({ scene }));
       models.set(id, model);
@@ -57,7 +58,7 @@ export function createCreatureRig(id: string): THREE.Group {
   return template.clone(true);
 }
 
-type Motion = { id: string; x: number; z: number; phase: number; idleS: number };
+type Motion = { id: string; x: number; z: number; phase: number; idleS: number; flight: number };
 
 /** Rendered distance drives gait, so a blocked or stationary rider never runs in place. */
 export class CreatureMountAnimations {
@@ -66,7 +67,7 @@ export class CreatureMountAnimations {
   update(root: THREE.Group | undefined, key: string, id: string, x: number, z: number, deltaS: number, animate: boolean, idle: boolean): number {
     let state = this.states.get(key);
     if (!state || state.id !== id) {
-      state = { id, x, z, phase: 0, idleS: 0 };
+      state = { id, x, z, phase: 0, idleS: 0, flight: 0 };
       this.states.set(key, state);
     }
     const distanceM = Math.hypot(x - state.x, z - state.z);
@@ -75,7 +76,8 @@ export class CreatureMountAnimations {
     if (moving) state.phase = creaturePhase(id, state.phase, distanceM, deltaS, true);
     else if (animate && idle) state.idleS += deltaS;
     const phase = moving ? state.phase : animate && idle ? idleCreaturePhase(key, state.idleS) : 0;
-    const pose = creaturePose(id, phase, moving);
+    state.flight = animate ? flightBlend(id,state.flight,deltaS,moving) : 0;
+    const pose = creaturePose(id, phase, moving, state.flight);
     if (root) {
       let joints = jointsOf.get(root);
       // The asynchronous loader may attach the model after the first rendered frame.

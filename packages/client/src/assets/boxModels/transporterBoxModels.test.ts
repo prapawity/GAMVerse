@@ -19,6 +19,25 @@ test("transporters fit the drive footprint: about the drive length and their cat
   }
 });
 
+test("new cars, bikes and aircraft keep distinct silhouettes without their paint colours", () => {
+  const powered=TRANSPORTERS.filter(t => !t.id.startsWith("mount-"));
+  assert.equal(powered.length,15);
+  const shapes=new Set(powered.map(t => JSON.stringify(TRANSPORTER_BOX_MODELS.get(t.id)!.map(box => box.slice(0,6)))));
+  assert.equal(shapes.size,15,"paint changes alone must not create a new vehicle");
+});
+
+test("open rides show their driver and enclosed aircraft keep the pilot below overhead parts", async () => {
+  const {creatureRiderHeightM,creatureDriverVisible,isAnimatedTransporter}=await import("../../world/vehicles/creatureRider");
+  for(const item of TRANSPORTERS.filter(t => t.id.startsWith("car-")||t.id.startsWith("bike-"))) {
+    assert.ok(creatureRiderHeightM(item.id)>0 && creatureRiderHeightM(item.id)<.4,item.id);
+    assert.equal(creatureDriverVisible(item.id),true);
+  }
+  for (const id of ["aircraft-airship", "aircraft-helicopter", "aircraft-biplane"]) {
+    assert.equal(creatureDriverVisible(id), false);
+    assert.equal(isAnimatedTransporter(id), true, "hidden pilots must not disable flight animation");
+  }
+});
+
 test("aerial transporters have distinct hovering aircraft models", () => {
   const ids = ["transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship"];
   for (const id of ids) {
@@ -51,7 +70,7 @@ test("creature mounts show a seated rider above the saddle", async () => {
   assert.equal(creatureRiderHeightM("car-sedan"), 0);
   assert.equal(creatureDriverVisible("mount-horse"), true);
   const creatures = TRANSPORTERS.filter(t => t.id.startsWith("mount-"));
-  assert.equal(creatures.length, 20);
+  assert.equal(creatures.length, 25);
   for (const item of creatures) {
     const boxes = TRANSPORTER_BOX_MODELS.get(item.id)!;
     assert.ok(boxes.length >= 20, item.id + " has sculpted details");

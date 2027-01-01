@@ -10,7 +10,7 @@ import { createCampusOfficeDraft } from "./campusFurnishing.js";
 
 test("new placement offers current template choices and mounts while retaining saved legacy lookup", () => {
   for (const item of TRANSPORTERS) assert.equal(isTemplatePropAsset(item.id), true, item.id);
-  assert.equal(TRANSPORTERS.length, 20);
+  assert.equal(TRANSPORTERS.length, 40);
   for (const item of LEGACY_TRANSPORTERS) {
     assert.equal(isTemplatePropAsset(item.id), false, item.id);
     assert.ok(roomPropDefinition(item.id), "saved vehicles still have definitions");

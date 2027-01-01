@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TRANSPORTERS } from "@gammyverse/shared";
+import { TRANSPORTERS, isCreatureMount } from "@gammyverse/shared";
 import { creatureFrameBoxes, creatureParts, creaturePhase, creaturePose, creatureSaddleOffsetM, idleCreaturePhase } from "./creatureMotion";
 import { posedPoint } from "./creatureTransforms";
 
-test("all 20 mounts breathe and turn their heads at rest with planted feet", () => {
-  for (const { id } of TRANSPORTERS) {
+test("all creature mounts breathe and turn their heads at rest with planted feet", () => {
+  for (const { id } of TRANSPORTERS.filter(t => isCreatureMount(t.id))) {
     const still = creaturePose(id, 0, false), breath = creaturePose(id, 0.25, false);
     assert.deepEqual(Object.keys(still.joints).sort(), creatureParts(id).map(part => part.joint).sort(), id);
     assert.notDeepEqual(still.joints.head, breath.joints.head, id);
@@ -17,8 +17,18 @@ test("all 20 mounts breathe and turn their heads at rest with planted feet", () 
   }
 });
 
+test("Pegasus carries all leg joints with its body while airborne and landing", () => {
+  for(const moving of [true,false])for(const flight of [.25,.5,1]) {
+    const ground=creaturePose("mount-pegasus",0,moving,0), airborne=creaturePose("mount-pegasus",0,moving,flight);
+    for(const [key,transform] of Object.entries(ground.joints)) {
+      if(key === "head" || key === "tail" || key.startsWith("wing"))continue;
+      assert.ok(Math.abs(airborne.joints[key]!.position[1]-transform.position[1]-flight*.65)<1e-6,key);
+    }
+  }
+});
+
 test("a running stride sweeps every foot forward, plants it and flexes the knee without disconnecting the leg", () => {
-  for (const { id } of TRANSPORTERS) {
+  for (const { id } of TRANSPORTERS.filter(t => isCreatureMount(t.id))) {
     const feet = creatureParts(id).filter(part => part.joint.endsWith("Foot"));
     assert.equal(feet.length, ["mount-raptor", "mount-ostrich", "mount-rex"].includes(id) ? 2 : 4, id);
     const steps = Array.from({ length: 24 }, (_, frame) => creaturePose(id, frame / 24, true));
@@ -41,7 +51,7 @@ test("a running stride sweeps every foot forward, plants it and flexes the knee 
 });
 
 test("the 2D raster and 3D rig share a moving seat and distinct poses", () => {
-  for (const { id } of TRANSPORTERS) {
+  for (const { id } of TRANSPORTERS.filter(t => isCreatureMount(t.id))) {
     const frames = new Set<string>();
     for (let i = 0; i < 12; i++) {
       const phase = i / 12, pose = creaturePose(id, phase, true);

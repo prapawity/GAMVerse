@@ -8,13 +8,14 @@ import { titanAvatars } from "./titanAvatars";
 // Signature moves. They play as a character's Dance clip, with glowing effect boxes on "fx" bones that stay shrunk to
 // nothing outside the move. Their names are in signatureMoveNames.ts, names and looks of the people in shared (people/looks).
 
-export type AvatarBone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail" | "fx1" | "fx2" | "fx3";
+export type EffectBone = `fx${number}`;
+export type AvatarBone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail" | EffectBone;
 export type AvatarBox = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, bone: AvatarBone];
 type Vec = readonly [number, number, number];
 export type Hero = {
   move: string;
   /** Effect bones (children of the model root, not the body, so they survive the body vanishing) and their boxes. */
-  fx: Partial<Record<"fx1" | "fx2" | "fx3", { pivot: Vec; boxes: AvatarBox[] }>>;
+  fx: Record<EffectBone, { pivot: Vec; boxes: AvatarBox[]; solid?: boolean }>;
   dance: () => THREE.KeyframeTrack[];
 };
 export type HeroMove = Omit<Hero, "move">;

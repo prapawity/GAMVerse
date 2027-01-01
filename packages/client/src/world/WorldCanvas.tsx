@@ -1,4 +1,4 @@
-import { creatureRiderHeightM, creatureDriverVisible } from "./vehicles/creatureRider";
+import { creatureRiderHeightM, creatureDriverVisible, isAnimatedTransporter } from "./vehicles/creatureRider";
 import { createVehicleModelLoader, CreatureMountAnimations } from "./vehicles/creatureRig";
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
@@ -25,7 +25,7 @@ import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { groundHeight, isComputerSeat, teamHouses } from "@gammyverse/shared";
+import { groundHeight, isComputerSeat, isCreatureMount, teamHouses } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, WORLD, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { useEffect, useRef, useState } from "react";
@@ -1593,7 +1593,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
             parked.position.set(worldX + (campusOverviewRef.current ? mapWorld.width / 2 : 0), campusOverviewRef.current ? layoutHeightAt(worldX, worldZ) : 0, worldZ + (campusOverviewRef.current ? mapWorld.depth / 2 : 0));
             const parkedRotation = parkedAt?.vehiclePropRotation ?? prop.rotation;
             parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !boxModelFor(prop.vehicleId) ? Math.PI : 0);
-            if (creatureDriverVisible(prop.vehicleId)) creatureMounts.update(parked, "prop:" + prop.id, prop.vehicleId, worldX, worldZ, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current);
+            if (isAnimatedTransporter(prop.vehicleId)) creatureMounts.update(parked, "prop:" + prop.id, prop.vehicleId, worldX, worldZ, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current);
           }
         }
       }
@@ -1781,7 +1781,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         current.z = pose.z;
         avatar.position.x = current.x;
         avatar.position.z = current.z;
-        const creatureSaddleM = creatureDriverVisible(vehicleId) ? creatureMounts.update(vehicleIds.get(id) === vehicleId ? vehicleGroups.get(id) : undefined, id, vehicleId, current.x, current.z, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current) : 0;
+        const creatureSaddleM = isAnimatedTransporter(vehicleId) ? creatureMounts.update(vehicleIds.get(id) === vehicleId ? vehicleGroups.get(id) : undefined, id, vehicleId, current.x, current.z, delta, framePolicy.update3dAnimation && !reduceMotion, idleAnimationsEnabledRef.current) : 0;
         const jumpStartedAt = jumpStartedAtRef?.current.get(id);
         const jumpElapsedMs = jumpStartedAt === undefined ? JUMP_DURATION_MS : now - jumpStartedAt;
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
@@ -1840,7 +1840,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       }
       if (framePolicy.update3dPresentation) pets.shade(movingShades);
       movingShades.end();
-      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId) && !creatureDriverVisible(localPlayer?.vehicleId), localVehicleMoving);
+      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId) && !isCreatureMount(localPlayer?.vehicleId ?? ""), localVehicleMoving);
 
       for (const [id, avatar] of avatars) {
         if (!players.has(id)) {

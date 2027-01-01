@@ -1,5 +1,6 @@
 import { creatureMountBoxes } from "./creatureMountBoxModels";
-import { TRANSPORTERS, LEGACY_TRANSPORTERS, VEHICLE_MODEL_LENGTH_M, VOXEL_ANIM } from "@gammyverse/shared";
+import { TRANSPORTERS, LEGACY_TRANSPORTERS, VEHICLE_MODEL_LENGTH_M, VOXEL_ANIM, isCreatureMount } from "@gammyverse/shared";
+import { poweredTransporterParts } from "./expandedTransporterModels";
 import type { Box } from "./boxModelTypes";
 import { AERIAL_TRANSPORTER_BUILDERS } from "./aerialTransporterBoxModels";
 
@@ -113,5 +114,5 @@ function tractor(w: number, body: string, patrol: boolean): Box[] {
 /** Box model for every transporter id. */
 export const TRANSPORTER_BOX_MODELS: ReadonlyMap<string, readonly Box[]> = new Map([
   ...Object.entries(BUILDERS).map(([id, build]) => [id, build(LEGACY_TRANSPORTERS.find(t => t.id === id)?.widthM ?? 1.2)] as const),
-  ...TRANSPORTERS.map(t => [t.id, creatureMountBoxes(t.id, t.widthM)] as const),
+  ...TRANSPORTERS.map(t => [t.id, isCreatureMount(t.id) ? creatureMountBoxes(t.id, t.widthM) : poweredTransporterParts(t.id, t.widthM).flatMap(part => part.boxes)] as const),
 ]);

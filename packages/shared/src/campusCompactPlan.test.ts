@@ -3,6 +3,7 @@ import test from "node:test";
 import { generateCampusMap } from "./campusMapGenerator.js";
 import { compactCivicLots, planCompactCampus } from "./campusCompactPlan.js";
 import { roomZoneEntranceIssues } from "./index.js";
+import { LEGACY_TRANSPORTERS } from "./transporters.js";
 
 const overlaps = (a: { x: number; z: number; width: number; depth: number }, b: { x: number; z: number; width: number; depth: number }) =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 - 0.01 && Math.abs(a.z - b.z) < (a.depth + b.depth) / 2 - 0.01;
@@ -31,14 +32,14 @@ test("every compact campus is clear of overlaps, has a clear entrance on every r
     assert.deepEqual(roomZoneEntranceIssues(layout), [], `${teamCount}×${peoplePerTeam} entrances`);
     const lots = compactCivicLots(layout);
     assert.ok(lots && lots.park.width >= 30 && lots.field.width >= 40, `${teamCount}×${peoplePerTeam} lots`);
-    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 5 && layout.props.filter(prop => prop.asset.startsWith("mount-")).length <= 15, true);
+    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 5 && layout.props.filter(prop => prop.asset.startsWith("mount-")).length <= 16, true);
   }
 });
 
 test("parked transporters are spread over the streets: different types, never bunched together", () => {
   const { layout } = generateCampusMap({ totalPeople: 60, peoplePerTeam: 6, teamCount: 10, seed: 3 });
   const vehicles = layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-"));
-  assert.ok(vehicles.length >= 5 && vehicles.length <= 15);
+  assert.equal(vehicles.length, Math.ceil(11 * 1.3), "eleven safe original pickups grow by thirty percent, rounded up");
   assert.ok(vehicles.some(prop => prop.asset === "mount-horse"));
   assert.ok(vehicles.some(prop => prop.asset === "mount-raptor"));
   assert.equal(new Set(vehicles.map((v) => v.asset)).size, vehicles.length, "each parked transporter is a different type");
@@ -56,7 +57,7 @@ test("compact civic row contains a planted garden and clear former aircraft stan
     assert.ok(trees.length >= 10, `${teamCount}: ${trees.length} trees`);
     const aircraft = layout.props.filter(prop => prop.id.startsWith("campus-airfield-aircraft-"));
     assert.equal(aircraft.length, 0);
-    assert.ok(layout.props.every(prop => !/^(car-|vehicle-|transport-|kenney-editor-car-kit-)/.test(prop.asset)));
+    assert.ok(layout.props.every(prop => !LEGACY_TRANSPORTERS.some(legacy => legacy.id === prop.asset)));
     assert.equal(design.garden.width, design.parking.width);
     const parking = layout.props.filter(prop => prop.id.startsWith("campus-car-park-"));
     assert.equal(parking.length, 0);

@@ -58,7 +58,7 @@ import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFoot
 import { isRoomWallProp } from "./roomWallProps.js";
 export { VEHICLE_MODEL_LENGTH_M } from "./vehicleFootprints.js";
 import { TRANSPORTERS } from "./transporters.js";
-export { TRANSPORTERS, LEGACY_TRANSPORTERS, isCreatureMount, type Transporter } from "./transporters.js";
+export { TRANSPORTERS, LEGACY_TRANSPORTERS, isCreatureMount, transporterKind, isAircraftTransporter, isWheeledTransporter, isFlyingTransporter, type Transporter, type TransporterKind } from "./transporters.js";
 
 export { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 export { isRoomWallProp } from "./roomWallProps.js";

@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { PERSON_JOINTS, SUPPLIED_ACTIONS } from "@gammyverse/shared";
 import { move, FX_HIDDEN_SCALE, type AvatarBox, type HeroMove } from "./heroAvatars";
 import { suppliedMoveGeometry } from "./suppliedMoveGeometry";
-import { cuesOf, jointsAt, LOOP_S, posesOf, sequenceFor } from "./signatures/timeline";
-import type { Sequence } from "./signatures/sequence";
+import { cuesOf, jointsAt, LOOP_S, jointKeys, sequenceFor } from "./signatures/timeline";
+import { isPhysicalProp, type Sequence } from "./signatures/sequence";
 
-const BONES = ["fx1", "fx2", "fx3"] as const;
+const effectBone = (index: number) => `fx${index + 1}` as const;
 const PIVOT_M = 0.75;
 type Key = readonly [number, ...number[]];
 
@@ -28,13 +28,13 @@ function rotations(name: string, keys: Key[]) {
 }
 
 function tracks(sequence: Sequence): THREE.KeyframeTrack[] {
-  const poses = posesOf(sequence);
+  const poses = jointKeys(sequence);
   const frames = poses.map((pose,i) => jointsAt(i === poses.length-1 ? poses[0]! : pose));
   const tracks: THREE.KeyframeTrack[] = PERSON_JOINTS.map(name => rotations(name,
     frames.map((frame,i) => name === "body" ? [poses[i]![0], poses[i]![3], poses[i]![4], poses[i]![11] ?? 0] : [poses[i]![0], ...frame[name]!.turn!])));
-  tracks.push(move("body","position",poses.map(p => [p[0],0,p[7],p[8]])));
+  tracks.push(move("body","position",poses.map(p => [p[0],p[12] ?? 0,p[7],p[8]])));
   sequence.layers.forEach((layer,i) => {
-    const bone = BONES[i]!, keys = cuesOf(layer);
+    const bone = effectBone(i), keys = cuesOf(layer, sequence);
     // Bind transforms are identical on either side of the loop, even for travelling projectiles.
     const active = keys.filter(([t]) => t>0 && t<LOOP_S);
     const times = [0,...active.map(k=>k[0]),LOOP_S];
@@ -62,8 +62,8 @@ export function suppliedHeroMoves(): Record<string,HeroMove> {
     const sequence = sequenceFor(id)!;
     const fx: HeroMove["fx"] = {};
     sequence.layers.forEach((layer,i)=>{
-      const bone = BONES[i]!;
-      fx[bone] = { pivot:[0,PIVOT_M,0], get boxes(): AvatarBox[] {
+      const bone = effectBone(i);
+      fx[bone] = { solid: isPhysicalProp(layer[0]), pivot:[0,PIVOT_M,0], get boxes(): AvatarBox[] {
         return suppliedMoveGeometry(layer).map(([x,y,z,w,h,d,c])=>[x,PIVOT_M+y-h/2,z,w,h,d,c,bone]);
       }};
     });

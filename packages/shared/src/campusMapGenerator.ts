@@ -94,7 +94,7 @@ const VEHICLE_DOOR_CLEARANCE_M = 7;
 const VEHICLE_EDGE_CLEARANCE_M = 4;
 /** Closest two parked transporters may stand, centre to centre. */
 const VEHICLE_MIN_GAP_M = 5;
-const CAMPUS_MOUNT_POINT_COUNT = 12;
+const CAMPUS_MOUNT_POINT_COUNT = 16;
 const UTILITY_POLE_ASSET = "vx-street-lamp-steel";
 const UTILITY_POLE_SPACING_M = 36;
 const UTILITY_POLE_OFFSET_M = 2.6;
@@ -396,7 +396,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const vehicleAssets: string[] = TRANSPORTERS.map((t) => t.id).filter(id => id !== "mount-horse" && id !== "mount-raptor");
   for (let i = vehicleAssets.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [vehicleAssets[i], vehicleAssets[j]] = [vehicleAssets[j]!, vehicleAssets[i]!]; }
   vehicleAssets.unshift("mount-horse", "mount-raptor");
-  // Twelve mount points spread over the cross streets and the
+  // Sixteen mount points spread over the cross streets and the
   // perimeter ring; the generic layout keeps its original parking spots.
   const QUARTER = Math.PI / 2;
   const compactVehicleSpots = () => {
@@ -429,6 +429,8 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     { x: -1.3, z: 22, rotation: 0 }, { x: 1.3, z: 84, rotation: 0 },
     { x: -68, z: -50, rotation: Math.PI / 2 }, { x: 68, z: -50, rotation: Math.PI / 2 },
     { x: -68, z: 50, rotation: Math.PI / 2 }, { x: 68, z: 50, rotation: Math.PI / 2 },
+    { x: -40, z: -84, rotation: Math.PI / 2 }, { x: 40, z: 84, rotation: Math.PI / 2 },
+    { x: -68, z: 0, rotation: 0 },
   ];
   // Doorways of every room, so a parked car never blocks an entrance.
   const doorPoints = layout.doors.flatMap((door) => {

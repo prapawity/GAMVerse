@@ -95,3 +95,16 @@ test("parked holders override saved poses, disappear back to saved poses, and gh
   assert.equal(isPositionWalkable({ x: 0, z: 0 }, restored), false);
   assert.equal(isPositionWalkable({ x: 5, z: 0 }, restored), true);
 });
+
+test("aircraft and winged mounts retain ground collision and only exclude their own driver", () => {
+  for (const asset of ["aircraft-jet", "mount-pegasus"]) {
+    const def = ROOM_PROP_CATALOG.find(item => item.asset === asset)!;
+    const placed = { ...car("flying", 0), asset, width: def.width, depth: def.depth };
+    const map = layout([placed]);
+    const index = new VehicleCollisionIndex();
+    const world = index.update({ version: 1, layout: map }, map, 1, new Map());
+    assert.equal(index.vehicleIdForProp("flying"), asset);
+    assert.equal(isPositionWalkable({ x: 0, z: 0 }, world), false);
+    assert.equal(isPositionWalkable({ x: 0, z: 0 }, { ...world, excludedVehiclePropId: "flying" }), true);
+  }
+});

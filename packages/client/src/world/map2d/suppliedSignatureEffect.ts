@@ -1,21 +1,22 @@
+import { isPhysicalProp } from "../../assets/signatures/sequence";
 import { ART_LIFT, facingOf, placementOf } from "@gammyverse/shared";
 import { suppliedMoveGeometry } from "../../assets/suppliedMoveGeometry";
-import { cuesOf, LOOP_S, sample, sequenceFor } from "../../assets/signatures/timeline";
+import { cuesOf, signatureTime, sample, sequenceFor } from "../../assets/signatures/timeline";
 
-type Pixel = { x:number; y:number; w:number; h:number; colour:string; depth:number };
+type Pixel = { x:number; y:number; w:number; h:number; colour:string; depth:number; solid:boolean };
 /** Project the same local voxels and animated pivots as the rig onto the map's oblique camera. */
 export function suppliedSignatureEffect(id: string | undefined, elapsedS: number | undefined, rotation = 0) {
   if (elapsedS === undefined || !Number.isFinite(elapsedS) || elapsedS < 0) return;
   const sequence = sequenceFor(id);
   if (!sequence) return;
-  const facing = facingOf(rotation), t = elapsedS % LOOP_S, angle = facing*Math.PI/2;
+  const facing = facingOf(rotation), t = signatureTime(elapsedS), angle = facing*Math.PI/2;
   // personSprite mirrors the entire pose when facing east. Reflect the local X axis
   // after the layer turn, so projectiles stay on the same side as the casting hand.
   const mirror = facing === 1 ? -1 : 1;
   const c = Math.cos(angle), s = Math.sin(angle);
   const pixels: Pixel[] = [];
   for (const layer of sequence.layers) {
-    const keys = cuesOf(layer);
+    const keys = cuesOf(layer, sequence), solid = isPhysicalProp(layer[0]);
     if (t <= keys[0]![0] || t >= keys[keys.length-1]![0]) continue;
     const k = sample(keys,t,10), sx = k[4]!, sy = k[8]!, sz = k[9]!;
     if (sx<=0 || sy<=0 || sz<=0) continue;
@@ -31,7 +32,7 @@ export function suppliedSignatureEffect(id: string | undefined, elapsedS: number
       const height = Math.abs(ay)*(dx||w)+Math.abs(by)*(dy||h)+Math.abs(cy)*(dz||d);
       for(let i=0;i<steps;i++) {
         const f=i-(steps-1)/2, u=(x+f*dx)*mirror, v=y+f*dy, q=z+f*dz;
-        pixels.push({x:x0+ax*u+bx*v+cx*q,y:y0+ay*u+by*v+cy*q,w:width,h:height,colour,
+        pixels.push({x:x0+ax*u+bx*v+cx*q,y:y0+ay*u+by*v+cy*q,w:width,h:height,colour,solid,
           depth:z0+m[6]*sx*u+m[7]*sy*v+m[8]*sz*q});
       }
     }
@@ -47,6 +48,11 @@ export function paintSignature(ctx: CanvasRenderingContext2D, pixels: readonly P
     ctx.fillStyle = p.colour;
     const w = Math.max(1,p.w*pxPerM), h = Math.max(1,p.h*pxPerM);
     const left = Math.round(x+p.x*pxPerM-w/2), top = Math.round(y+p.y*pxPerM-h/2);
+    if (p.solid) {
+      ctx.globalAlpha = opacity;
+      ctx.fillRect(left, top, w, h);
+      continue;
+    }
     const halo = Math.min(w,h)*0.42;
     ctx.globalAlpha = opacity*0.12;
     ctx.fillRect(left-halo,top-halo,w+2*halo,h+2*halo);

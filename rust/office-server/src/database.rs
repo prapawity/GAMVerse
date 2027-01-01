@@ -10,7 +10,7 @@ use tokio::time::timeout;
 use tokio_postgres::Row;
 use uuid::Uuid;
 
-const SCHEMA_VERSION: i32 = 55;
+const SCHEMA_VERSION: i32 = 56;
 const DAY_MS: i64 = 86_400_000;
 pub type StoreResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub type Accounts = HashMap<String, Account>;

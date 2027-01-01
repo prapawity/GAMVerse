@@ -13,7 +13,7 @@ export function map2dRestingPlayers(players: ReadonlyMap<string, Map2dPlayer>, p
     if (saddle) {
       rendered ??= new Map(players);
       const frame = player.creatureFrame;
-      rendered.set(id, { ...player, renderElevationM: (player.renderElevationM ?? 0) + saddle + creatureSaddleOffsetM(player.vehicleId!, frame?.phase ?? 0, frame?.moving ?? false) });
+      rendered.set(id, { ...player, renderElevationM: (player.renderElevationM ?? 0) + saddle + creatureSaddleOffsetM(player.vehicleId!, frame?.phase ?? 0, frame?.moving ?? false, frame?.flight ?? 0) });
       continue;
     }
     if (player.ridingHorse) {

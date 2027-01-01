@@ -4,6 +4,27 @@ import { PlayerState, travelSpeedMps } from "@gammyverse/shared";
 import { createJourneyRoute } from "./journeyRoute.js";
 import { withWalkRoom } from "./walkRoomKit.js";
 
+for (const asset of ["car-rally-buggy", "bike-dirt", "aircraft-jet", "mount-pegasus"]) {
+  test(`the new ${asset} uses authoritative pickup distance and exclusive rider occupancy`, () => withWalkRoom({
+    layout: { dimensions: { width: 60, depth: 60 }, props: [
+      { id: "pickup", asset, x: 0, z: 0, rotation: 0, width: 2, depth: 2.4, collision: true },
+    ] },
+    people: { ann: { x: -1.5, z: 0 }, bob: { x: 1.5, z: 0 }, far: { x: 15, z: 0 } },
+  }, async kit => {
+    await kit.say("far", "vehicle-interact", { propId: "pickup" });
+    assert.equal(kit.player("far").vehicleId, "");
+    await kit.say("ann", "vehicle-interact", { propId: "pickup", x: 20, z: 20 });
+    assert.equal(kit.player("ann").vehicleId, asset);
+    assert.equal(kit.player("ann").vehiclePropX, 0, "client coordinates never position the vehicle");
+    await kit.say("bob", "vehicle-interact", { propId: "pickup" });
+    assert.equal(kit.player("bob").vehicleId, "");
+    await kit.say("ann", "vehicle-interact", { propId: "pickup" });
+    assert.equal(kit.player("ann").vehicleId, "");
+    await kit.say("bob", "vehicle-interact", { propId: "pickup" });
+    assert.equal(kit.player("bob").vehicleId, asset);
+  }));
+}
+
 test("only one player holds a mount's live position after riders swap", () => withWalkRoom({
   layout: { dimensions: { width: 60, depth: 60 }, props: [
     { id: "raptor", asset: "mount-raptor", x: 0, z: 0, rotation: 0, width: 1.5, depth: 2.5, collision: true },
